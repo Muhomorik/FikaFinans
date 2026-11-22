@@ -4,15 +4,14 @@ using FikaFinans.Domain.Pipeline;
 namespace FikaFinans.Application.Storage.Bank.Entities;
 
 /// <summary>
-/// One fund's progress row without its later step outputs — what a status view reads.
-/// <c>Step02Json</c> to <c>Step10Json</c> are left out because each can hold tens of
-/// thousands of characters. The view needs none of them, and reading them for every fund would
-/// cost more than the rest of the row put together.
+/// One fund's progress row with a single step's output — what a status view reads.
+/// The other <c>StepNNJson</c> columns are left out because each can hold tens of thousands
+/// of characters. A view shows one step, and reading every step's output for every fund
+/// would cost more than the rest of the row put together.
 /// </summary>
 /// <remarks>
 /// A type of its own rather than an <see cref="IsinProgressEntity"/> with those columns null:
 /// a null step column means "nothing stored", and a status read must not say that.
-/// <see cref="Step01Json"/> stays because the step 1 view shows fields from it.
 /// </remarks>
 [DebuggerDisplay("{Isin,nq} {State} at step {CurrentStep}")]
 public sealed record IsinProgressStatus
@@ -26,5 +25,10 @@ public sealed record IsinProgressStatus
     public DateTimeOffset? ProcessingStartedAt { get; init; }
     public string? LastError { get; init; }
     public int AttemptCount { get; init; }
-    public string? Step01Json { get; init; }
+
+    /// <summary>
+    /// The output column of the step the status was read for — <c>Step01Json</c> for step 1,
+    /// <c>Step02Json</c> for step 2. Null when that step stored nothing for the fund.
+    /// </summary>
+    public string? OutputJson { get; init; }
 }

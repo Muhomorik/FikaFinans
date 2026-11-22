@@ -1,3 +1,4 @@
+using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Storage.Bank.Entities;
 
 namespace FikaFinans.Application.Storage.Bank;
@@ -17,10 +18,15 @@ public interface IIsinProgressRepository
     Task<IReadOnlyList<IsinProgressEntity>> QueryPartitionAsync(string partitionKey, CancellationToken ct = default);
 
     /// <summary>
-    /// Every row in the partition without <c>Step02Json</c> to <c>Step10Json</c> — the
-    /// columns a status view does not read, selected out rather than loaded and dropped.
+    /// Every row in the partition with <paramref name="step"/>'s output column only — the
+    /// other <c>StepNNJson</c> columns are selected out rather than loaded and dropped.
     /// </summary>
-    Task<IReadOnlyList<IsinProgressStatus>> QueryPartitionStatusAsync(string partitionKey, CancellationToken ct = default);
+    /// <param name="partitionKey">The partition to read.</param>
+    /// <param name="step">The step whose <c>StepNNJson</c> column fills <see cref="IsinProgressStatus.OutputJson"/>.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The step has no output column on the row.</exception>
+    Task<IReadOnlyList<IsinProgressStatus>> QueryPartitionStatusAsync(
+        string partitionKey, StepId step, CancellationToken ct = default);
 
     Task UpsertAsync(IsinProgressEntity entity, CancellationToken ct = default);
 

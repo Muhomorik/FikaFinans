@@ -170,7 +170,7 @@ public sealed class Step1FundRowViewModel : ViewModelBase
         NavDate = row.NavDate;
         RunId = row.RunId;
         CurrentStep = row.CurrentStep;
-        SetOutput(row.Step01Json);
+        SetOutput(row.OutputJson);
 
         var atStep1 = row.CurrentStep == StepId.DataLoader.Value;
 
@@ -179,7 +179,7 @@ public sealed class Step1FundRowViewModel : ViewModelBase
         // it later, so a failure at a later step still reads as done here.
         Status = row.State == IsinProgressState.Processing && atStep1 ? Step1FundStatus.Running
             : row.State == IsinProgressState.Free && row.LastError is not null && atStep1 ? Step1FundStatus.Failed
-            : row.Step01Json is not null ? Step1FundStatus.Done
+            : row.OutputJson is not null ? Step1FundStatus.Done
             : Step1FundStatus.NotRun;
 
         ErrorText = Status == Step1FundStatus.Failed ? row.LastError! : string.Empty;

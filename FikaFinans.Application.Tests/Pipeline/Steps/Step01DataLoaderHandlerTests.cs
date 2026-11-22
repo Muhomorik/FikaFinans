@@ -280,7 +280,7 @@ public sealed class Step01DataLoaderHandlerTests
             new() { Isin = "LU0000000042", State = IsinProgressState.Free, CurrentStep = 8 },
         ];
         _progress
-            .Setup(x => x.ListStatusAsync(It.IsAny<CancellationToken>()))
+            .Setup(x => x.ListStatusAsync(StepId.DataLoader, It.IsAny<CancellationToken>()))
             .ReturnsAsync(stored);
         var sut = CreateSut();
 

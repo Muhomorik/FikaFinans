@@ -523,7 +523,7 @@ public sealed class RepositoryBackedIsinProgressStoreTests
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act
-        var rows = await sut.ListStatusAsync();
+        var rows = await sut.ListStatusAsync(StepId.DataLoader);
 
         // Assert
         Assert.That(
@@ -537,7 +537,7 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public async Task ListStatusAsync_FinishedRow_CarriesItsStep01Json()
+    public async Task ListStatusAsync_Step1_CarriesStep01JsonAsOutput()
     {
         // Arrange — the view reads the fund's step output off the row it already has.
         var step01Json = JsonSerializer.Serialize(MakeRecord(FundIsin), JsonOptions.Default);
@@ -555,10 +555,35 @@ public sealed class RepositoryBackedIsinProgressStoreTests
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act
-        var rows = await sut.ListStatusAsync();
+        var rows = await sut.ListStatusAsync(StepId.DataLoader);
 
         // Assert
-        Assert.That(rows.Single().Step01Json, Is.EqualTo(step01Json));
+        Assert.That(rows.Single().OutputJson, Is.EqualTo(step01Json));
+    }
+
+    [Test]
+    public async Task ListStatusAsync_Step2_CarriesStep02JsonNotStep01Json()
+    {
+        // Arrange — a fund past step 2 holds both; the step 2 view wants its own.
+        await _repo.UpsertAsync(new IsinProgressEntity
+        {
+            PartitionKey = Partition,
+            RowKey = FundIsin,
+            Isin = FundIsin,
+            State = IsinProgressState.Free,
+            RunId = RunId,
+            NavDate = Date2,
+            CurrentStep = 2,
+            Step01Json = "step1",
+            Step02Json = "step2",
+        });
+        var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
+
+        // Act
+        var rows = await sut.ListStatusAsync(StepId.MetricsCalculator);
+
+        // Assert
+        Assert.That(rows.Single().OutputJson, Is.EqualTo("step2"));
     }
 
     [Test]
@@ -582,7 +607,7 @@ public sealed class RepositoryBackedIsinProgressStoreTests
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act
-        var row = (await sut.ListStatusAsync()).Single();
+        var row = (await sut.ListStatusAsync(StepId.DataLoader)).Single();
 
         // Assert
         Assert.That(
@@ -597,7 +622,7 @@ public sealed class RepositoryBackedIsinProgressStoreTests
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act
-        var rows = await sut.ListStatusAsync();
+        var rows = await sut.ListStatusAsync(StepId.DataLoader);
 
         // Assert
         Assert.That(rows, Is.Empty);

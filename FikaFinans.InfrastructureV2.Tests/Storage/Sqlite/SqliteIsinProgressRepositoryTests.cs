@@ -1,3 +1,4 @@
+using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Infrastructure.Bank.Persistence;
@@ -155,6 +156,54 @@ public sealed class SqliteIsinProgressRepositoryTests
     }
 
     [Test]
+    public async Task QueryPartitionStatusAsync_Step2_CarriesStep02JsonOnly()
+    {
+        // Arrange — every neighbouring output column filled, so the wrong one would show.
+        await _sut.UpsertAsync(MakeEntityWithOutputs(
+            "LU0000000001", step01: "step1", step02: "step2", step03: "step3"));
+
+        // Act
+        var rows = await _sut.QueryPartitionStatusAsync(Partition, StepId.MetricsCalculator);
+
+        // Assert
+        Assert.That(rows.Single().OutputJson, Is.EqualTo("step2"));
+    }
+
+    [Test]
+    public async Task QueryPartitionStatusAsync_Step10_CarriesStep10Json()
+    {
+        // Arrange — the two-digit column name, at the top of the range.
+        await _sut.UpsertAsync(MakeEntityWithOutputs("LU0000000001", step01: "step1", step10: "step10"));
+
+        // Act
+        var rows = await _sut.QueryPartitionStatusAsync(Partition, StepId.PortfolioConstructor);
+
+        // Assert
+        Assert.That(rows.Single().OutputJson, Is.EqualTo("step10"));
+    }
+
+    [Test]
+    public async Task QueryPartitionStatusAsync_StepNotStored_OutputJsonIsNull()
+    {
+        // Arrange
+        await _sut.UpsertAsync(MakeEntityWithOutputs("LU0000000001", step01: "step1"));
+
+        // Act
+        var rows = await _sut.QueryPartitionStatusAsync(Partition, StepId.MetricsCalculator);
+
+        // Assert
+        Assert.That(rows.Single().OutputJson, Is.Null);
+    }
+
+    [Test]
+    public void QueryPartitionStatusAsync_DefaultStepId_Throws()
+    {
+        // default(StepId) is the one way to hold a step with no column.
+        Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => _sut.QueryPartitionStatusAsync(Partition, default));
+    }
+
+    [Test]
     public async Task UpsertBatchAsync_AllRowsLandInTargetPartition()
     {
         var batch = new[]
@@ -218,5 +267,22 @@ public sealed class SqliteIsinProgressRepositoryTests
         Isin = isin,
         State = state,
         CurrentStep = currentStep,
+    };
+
+    private static IsinProgressEntity MakeEntityWithOutputs(
+        string isin,
+        string? step01 = null,
+        string? step02 = null,
+        string? step03 = null,
+        string? step10 = null) => new()
+    {
+        PartitionKey = Partition,
+        RowKey = isin,
+        Isin = isin,
+        State = IsinProgressState.Free,
+        Step01Json = step01,
+        Step02Json = step02,
+        Step03Json = step03,
+        Step10Json = step10,
     };
 }

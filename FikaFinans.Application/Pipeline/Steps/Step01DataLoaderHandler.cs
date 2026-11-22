@@ -242,7 +242,7 @@ public sealed class Step01DataLoaderHandler : IStep01DataLoader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync(CancellationToken ct = default)
-        => _progress.ListStatusAsync(ct);
+        => _progress.ListStatusAsync(StepId.DataLoader, ct);
 
     /// <inheritdoc />
     public async Task<Step01Universe> ReadUniverseAsync(CancellationToken ct = default)

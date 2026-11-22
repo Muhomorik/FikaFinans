@@ -1,3 +1,4 @@
+using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Domain.Pipeline;
@@ -40,18 +41,27 @@ public sealed class SqliteIsinProgressRepository : IIsinProgressRepository
         return rows.Select(ToEntity).ToList();
     }
 
-    public async Task<IReadOnlyList<IsinProgressStatus>> QueryPartitionStatusAsync(string partitionKey, CancellationToken ct = default)
+    public async Task<IReadOnlyList<IsinProgressStatus>> QueryPartitionStatusAsync(
+        string partitionKey, StepId step, CancellationToken ct = default)
     {
+        // Checked before the query: an unknown name would only fail inside EF's translation.
+        if (step.Value is < 1 or > 10)
+            throw new ArgumentOutOfRangeException(
+                nameof(step), step, "Only steps 1-10 have an output column on the row.");
+
+        var outputColumn = $"Step{step.Value:00}Json";
+
         await using var db = await _factory.CreateDbContextAsync(ct);
 
-        // Projected in the query, so SQLite never reads Step02Json…Step10Json at all. The
-        // state is parsed after, as ToEntity does — it is a string column.
+        // Projected in the query, so SQLite reads the one output column and none of the
+        // others. The state is parsed after, as ToEntity does — it is a string column.
         var rows = await db.IsinProgresses.AsNoTracking()
             .Where(p => p.PartitionKey == partitionKey)
             .Select(p => new
             {
                 p.Isin, p.State, p.RunId, p.NavDate, p.CurrentStep, p.LatestProcessedNavDate,
-                p.ProcessingStartedAt, p.LastError, p.AttemptCount, p.Step01Json,
+                p.ProcessingStartedAt, p.LastError, p.AttemptCount,
+                OutputJson = EF.Property<string?>(p, outputColumn),
             })
             .ToListAsync(ct);
 
@@ -66,7 +76,7 @@ public sealed class SqliteIsinProgressRepository : IIsinProgressRepository
             ProcessingStartedAt = r.ProcessingStartedAt,
             LastError = r.LastError,
             AttemptCount = r.AttemptCount,
-            Step01Json = r.Step01Json,
+            OutputJson = r.OutputJson,
         }).ToList();
     }
 

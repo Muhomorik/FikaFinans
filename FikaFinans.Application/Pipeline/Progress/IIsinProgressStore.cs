@@ -73,11 +73,14 @@ public interface IIsinProgressStore
 
     /// <summary>
     /// Lists every fund's progress, whatever its state or step — for a status view that shows
-    /// each fund. Leaves the later step outputs out, so it stays light however many funds
-    /// there are. A read only: nothing is claimed, freed or rewritten.
+    /// each fund. Carries only <paramref name="step"/>'s output and leaves the other steps'
+    /// out, so it stays light however many funds there are. A read only: nothing is claimed,
+    /// freed or rewritten.
     /// </summary>
+    /// <param name="step">The step whose output fills <see cref="IsinProgressStatus.OutputJson"/>.</param>
+    /// <param name="ct">Cancellation token.</param>
     /// <returns>One status per row; empty when no fund has been processed yet.</returns>
-    Task<IReadOnlyList<IsinProgressStatus>> ListStatusAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<IsinProgressStatus>> ListStatusAsync(StepId step, CancellationToken ct = default);
 
     /// <summary>
     /// Records that this ISIN's run has reached step 2. A check and a mark, never a clear:
