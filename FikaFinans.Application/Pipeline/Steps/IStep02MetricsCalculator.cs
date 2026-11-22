@@ -1,4 +1,5 @@
 using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Pipeline;
 
@@ -60,6 +61,16 @@ public interface IStep02MetricsCalculator
     /// </summary>
     /// <returns><c>null</c> when that run wrote no output.</returns>
     Task<StepOutput?> ReadOutputAsync(PipelineRunId runId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Every fund's stored progress with step 2's output, and no other step's — so a view of
+    /// step 2 reads it through the step rather than the store. A read, never a trigger.
+    /// </summary>
+    /// <returns>
+    /// One status per fund with a progress row; empty when none has run.
+    /// <see cref="IsinProgressStatus.OutputJson"/> holds <c>Step02Json</c>.
+    /// </returns>
+    Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync(CancellationToken ct = default);
 
     /// <summary>
     /// The debug run: computes metrics for the records step 1 stored under

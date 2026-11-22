@@ -6,6 +6,7 @@ using FikaFinans.Application.Pipeline.Configs;
 using FikaFinans.Application.Pipeline.Progress;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Pipeline.Steps;
+using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
@@ -361,6 +362,29 @@ public sealed class Step02MetricsCalculatorHandlerTests
 
         // Assert
         Assert.That(output, Is.Null);
+    }
+
+    // ── ReadStatusAsync ───────────────────────────────────────────────
+
+    [Test]
+    public async Task ReadStatusAsync_StoreHasRows_ReturnsWhatTheStoreListsForStep2()
+    {
+        // Arrange — the tab reads progress through the step, with step 2's output on it.
+        IReadOnlyList<IsinProgressStatus> stored =
+        [
+            new() { Isin = "LU0000000041", State = IsinProgressState.Processing, CurrentStep = 2 },
+            new() { Isin = "LU0000000042", State = IsinProgressState.Free, CurrentStep = 8, OutputJson = "{}" },
+        ];
+        _progress
+            .Setup(x => x.ListStatusAsync(StepId.MetricsCalculator, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored);
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.ReadStatusAsync();
+
+        // Assert
+        Assert.That(result, Is.SameAs(stored));
     }
 
     // ── FailOrphanedRunsAsync ─────────────────────────────────────────
