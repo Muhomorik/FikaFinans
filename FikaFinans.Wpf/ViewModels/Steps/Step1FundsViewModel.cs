@@ -8,7 +8,6 @@ using System.Windows.Data;
 using System.Windows.Input;
 using DevExpress.Mvvm;
 using FikaFinans.Application.Pipeline;
-using FikaFinans.Application.Pipeline.Progress;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Pipeline.Steps;
 using FikaFinans.Domain.Identifiers;
@@ -38,7 +37,6 @@ public sealed class Step1FundsViewModel : ViewModelBase, IDisposable
 
     private readonly ILogger? _logger;
     private readonly IStep01DataLoader? _step01;
-    private readonly IIsinProgressStore? _progress;
     private readonly INavSignalPublisher? _publisher;
     private readonly CompositeDisposable _disposables = new();
 
@@ -75,7 +73,7 @@ public sealed class Step1FundsViewModel : ViewModelBase, IDisposable
     /// <summary>Runtime constructor (DI).</summary>
     public Step1FundsViewModel(
         ILogger logger, IScheduler uiScheduler,
-        IStep01DataLoader step01, IIsinProgressStore progress, INavSignalPublisher publisher,
+        IStep01DataLoader step01, INavSignalPublisher publisher,
         NavSyncOptions options, IStepEventSource stepEvents, IPipelineSignalStreams pipelineSignals)
         : this()
     {
@@ -86,7 +84,6 @@ public sealed class Step1FundsViewModel : ViewModelBase, IDisposable
 
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _step01 = step01 ?? throw new ArgumentNullException(nameof(step01));
-        _progress = progress ?? throw new ArgumentNullException(nameof(progress));
         _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
 
         CompanyLabel = string.IsNullOrWhiteSpace(options.CompanyFilter) ? "All companies" : options.CompanyFilter;
@@ -265,14 +262,14 @@ public sealed class Step1FundsViewModel : ViewModelBase, IDisposable
 
     private async Task RefreshAsync()
     {
-        if (_step01 is null || _progress is null) return;
+        if (_step01 is null) return;
 
         IsBusy = true;
         try
         {
             // No ConfigureAwait(false): the collection is rebuilt on the UI thread.
             var universe = await _step01.ReadUniverseAsync();
-            var progress = await _progress.ListStatusAsync();
+            var progress = await _step01.ReadStatusAsync();
             var byIsin = progress.ToDictionary(p => p.Isin, StringComparer.Ordinal);
 
             var selectedIsin = SelectedRow?.Isin;

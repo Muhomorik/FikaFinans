@@ -1,4 +1,5 @@
 using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Pipeline;
 
@@ -57,6 +58,13 @@ public interface IStep01DataLoader
     /// </summary>
     /// <returns><c>null</c> when that run wrote no output.</returns>
     Task<StepOutput?> ReadOutputAsync(PipelineRunId runId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Every fund's stored progress, without the later step outputs — so a view of step 1
+    /// reads it through the step rather than the store. A read, never a trigger.
+    /// </summary>
+    /// <returns>One status per fund with a progress row; empty when none has run.</returns>
+    Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync(CancellationToken ct = default);
 
     /// <summary>
     /// Lists the funds step 1 covers — each fund's latest NAV, filtered by

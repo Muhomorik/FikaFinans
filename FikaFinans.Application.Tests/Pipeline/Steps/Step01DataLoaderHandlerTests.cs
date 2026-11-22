@@ -7,6 +7,7 @@ using FikaFinans.Application.Pipeline.Progress;
 using FikaFinans.Application.Pipeline.Run;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Pipeline.Steps;
+using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
@@ -265,6 +266,29 @@ public sealed class Step01DataLoaderHandlerTests
                 It.IsAny<Step01DoneSignal>(), It.IsAny<CancellationToken>()), Times.Never);
             stepEvents.Verify(x => x.Publish(It.IsAny<StepEvent>()), Times.Never);
         });
+    }
+
+    // ── ReadStatusAsync ───────────────────────────────────────────────
+
+    [Test]
+    public async Task ReadStatusAsync_StoreHasRows_ReturnsWhatTheStoreLists()
+    {
+        // Arrange — the tab reads progress through the step, never the store.
+        IReadOnlyList<IsinProgressStatus> stored =
+        [
+            new() { Isin = "LU0000000041", State = IsinProgressState.Processing, CurrentStep = 1 },
+            new() { Isin = "LU0000000042", State = IsinProgressState.Free, CurrentStep = 8 },
+        ];
+        _progress
+            .Setup(x => x.ListStatusAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored);
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.ReadStatusAsync();
+
+        // Assert
+        Assert.That(result, Is.SameAs(stored));
     }
 
     // ── ReadUniverseAsync ─────────────────────────────────────────────
