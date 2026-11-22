@@ -1,10 +1,16 @@
 using AutoFixture;
 using AutoFixture.AutoMoq;
+using FikaFinans.Application.Pipeline;
+using FikaFinans.Application.Pipeline.Agents;
+using FikaFinans.Application.Pipeline.Fetch;
 using FikaFinans.Application.Pipeline.Progress;
+using FikaFinans.Application.Pipeline.Run;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Pipeline.Steps;
 using FikaFinans.Application.Storage.Bank.Entities;
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
+using FikaFinans.Domain.Pipeline;
 using Moq;
 
 namespace FikaFinans.Application.Tests.Pipeline.Steps;
@@ -167,6 +173,159 @@ public sealed class Step01DataLoaderHandlerTests
                 new Isin("LU0000000012"), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
         });
     }
+
+    // ── ComputeOutputAsync ────────────────────────────────────────────
+
+    private static readonly DateTimeOffset OlderNav = new(2026, 6, 4, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset NewestNav = new(2026, 6, 5, 0, 0, 0, TimeSpan.Zero);
+    private static readonly PipelineRunId DebugRunId = new("20260605-universe-debug");
+
+    [Test]
+    public async Task ComputeOutputAsync_TwoFundsMatchCompany_JoinsOnlyThoseFunds()
+    {
+        // Arrange — the universe is the configured company's funds, as on NAV Sync.
+        var (agent, output) = ArrangeUniverse(
+            new FundNavInfo(new Isin("LU0000000021"), NewestNav, "TestCo"),
+            new FundNavInfo(new Isin("LU0000000022"), OlderNav, "testco"),
+            new FundNavInfo(new Isin("LU0000000023"), NewestNav, "OtherCo"));
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.ComputeOutputAsync();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.SameAs(output));
+            agent.Verify(x => x.RunInMemory(
+                new Company("TestCo"), IsoWeek.FromDate(NewestNav), DebugRunId,
+                It.Is<IReadOnlyList<FundMetadata>>(m =>
+                    m.Select(f => f.Isin.Value).OrderBy(i => i).SequenceEqual(new[] { "LU0000000021", "LU0000000022" })),
+                It.IsAny<IReadOnlyDictionary<Isin, IReadOnlyList<NavBucket>>>(),
+                It.IsAny<IReadOnlyDictionary<Isin, FundSnapshot>>(),
+                It.IsAny<PositionsParseResult>(),
+                It.IsAny<PortfolioStructure>()), Times.Once);
+            _fixture.Create<Mock<IFundMetadataProvider>>().Verify(x => x.GetMetadataAsync(
+                new Isin("LU0000000023"), It.IsAny<Company>(), It.IsAny<IsoWeek>(), It.IsAny<CancellationToken>()), Times.Never);
+        });
+    }
+
+    [Test]
+    public async Task ComputeOutputAsync_FundsOnDifferentDates_ReadsEachFundAtItsOwnWeek()
+    {
+        // Arrange — the same week a real run of that fund would read.
+        ArrangeUniverse(
+            new FundNavInfo(new Isin("LU0000000021"), NewestNav, "TestCo"),
+            new FundNavInfo(new Isin("LU0000000022"), NewestNav.AddDays(-14), "TestCo"));
+        var summary = _fixture.Create<Mock<IFundSummaryProvider>>();
+        var sut = CreateSut();
+
+        // Act
+        await sut.ComputeOutputAsync();
+
+        // Assert
+        summary.Verify(x => x.GetNavBucketsAsync(
+            new Isin("LU0000000022"), new Company("TestCo"), IsoWeek.FromDate(NewestNav.AddDays(-14)),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public void ComputeOutputAsync_NoFundMatchesCompany_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        ArrangeUniverse(new FundNavInfo(new Isin("LU0000000023"), NewestNav, "OtherCo"));
+        var sut = CreateSut();
+
+        // Act & Assert
+        Assert.ThrowsAsync<InvalidOperationException>(() => sut.ComputeOutputAsync());
+    }
+
+    [Test]
+    public async Task ComputeOutputAsync_Always_NeitherStartsNorStoresNorReports()
+    {
+        // Arrange — a debug run must not take a fund's lock, replace what step 2 reads,
+        // trigger step 2 or move a row in the view.
+        ArrangeUniverse(new FundNavInfo(new Isin("LU0000000021"), NewestNav, "TestCo"));
+        var signals = _fixture.Create<Mock<IPipelineSignals>>();
+        var stepEvents = _fixture.Create<Mock<IStepEventPublisher>>();
+        var sut = CreateSut();
+
+        // Act
+        await sut.ComputeOutputAsync();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            _progress.Verify(x => x.StartStep01Async(
+                It.IsAny<Isin>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+            _progress.Verify(x => x.SaveStepOutputAsync(
+                It.IsAny<Isin>(), It.IsAny<StepId>(), It.IsAny<PipelineRunId>(),
+                It.IsAny<DataLoaderOutput>(), It.IsAny<CancellationToken>()), Times.Never);
+            signals.Verify(x => x.PublishAsync(
+                It.IsAny<Step01DoneSignal>(), It.IsAny<CancellationToken>()), Times.Never);
+            stepEvents.Verify(x => x.Publish(It.IsAny<StepEvent>()), Times.Never);
+        });
+    }
+
+    /// <summary>
+    /// Freezes the seams a debug run reads: the latest NAV per fund, metadata for every fund
+    /// asked about, and an agent that returns a fixed output.
+    /// </summary>
+    private (Mock<IDataLoaderAgent> Agent, DataLoaderOutput Output) ArrangeUniverse(params FundNavInfo[] funds)
+    {
+        _fixture.Freeze<Mock<ILatestNavProvider>>()
+            .Setup(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(funds);
+
+        _fixture.Freeze<Mock<IFundMetadataProvider>>()
+            .Setup(x => x.GetMetadataAsync(It.IsAny<Isin>(), It.IsAny<Company>(), It.IsAny<IsoWeek>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Isin isin, Company _, IsoWeek _, CancellationToken _) => MakeMetadata(isin.Value));
+
+        _fixture.Freeze<Mock<IFundSummaryProvider>>();
+        _fixture.Freeze<Mock<IPipelineSignals>>();
+        _fixture.Freeze<Mock<IStepEventPublisher>>();
+
+        _fixture.Freeze<Mock<IPipelineRunIdFactory>>()
+            .Setup(x => x.NewUniverseRunId(NewestNav))
+            .Returns(DebugRunId);
+
+        var output = new DataLoaderOutput
+        {
+            GeneratedAt = string.Empty,
+            IsoWeek = IsoWeek.FromDate(NewestNav).Value,
+            Family = "TestCo",
+            RunId = DebugRunId,
+            ConfigVersion = "1.0.0",
+            Funds = Array.Empty<FundRecord>(),
+            FrozenPositions = Array.Empty<FrozenPosition>(),
+            DataQuality = new DataQuality(),
+        };
+
+        var agent = _fixture.Freeze<Mock<IDataLoaderAgent>>();
+        agent
+            .Setup(x => x.RunInMemory(
+                It.IsAny<Company>(), It.IsAny<IsoWeek>(), It.IsAny<PipelineRunId>(),
+                It.IsAny<IReadOnlyList<FundMetadata>>(),
+                It.IsAny<IReadOnlyDictionary<Isin, IReadOnlyList<NavBucket>>>(),
+                It.IsAny<IReadOnlyDictionary<Isin, FundSnapshot>>(),
+                It.IsAny<PositionsParseResult>(),
+                It.IsAny<PortfolioStructure>()))
+            .Returns(output);
+
+        return (agent, output);
+    }
+
+    private static FundMetadata MakeMetadata(string isin) => new()
+    {
+        Isin = isin,
+        Name = $"Fund {isin}",
+        CompanyName = "TestCo",
+        CurrencyCode = "SEK",
+        Category = "Globalfond",
+        FundType = "EQUITY_FUND",
+        ManagedType = "ACTIVE",
+        RecommendedHoldingPeriod = "FIVE_YEAR",
+    };
 
     private static IsinProgressEntity Row(string isin) => new() { Isin = isin };
 }

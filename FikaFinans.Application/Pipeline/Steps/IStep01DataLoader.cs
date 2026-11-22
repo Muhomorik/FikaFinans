@@ -57,4 +57,16 @@ public interface IStep01DataLoader
     /// </summary>
     /// <returns><c>null</c> when that run wrote no output.</returns>
     Task<StepOutput?> ReadOutputAsync(PipelineRunId runId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The debug run: joins every fund in the universe — each fund's latest NAV, filtered by
+    /// <see cref="NavSyncOptions.CompanyFilter"/> — the way a real run joins one, and returns
+    /// the result. Neither claims a row, writes the store, emits nor reports — a debug run
+    /// must not take a fund's lock, and a replaced output would change what step 2 reads.
+    /// </summary>
+    /// <returns>
+    /// The joined records, stamped with the week of the newest NAV date and a universe run id.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">No fund belongs to the configured company.</exception>
+    Task<DataLoaderOutput> ComputeOutputAsync(CancellationToken ct = default);
 }

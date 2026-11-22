@@ -1,17 +1,17 @@
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
+using System.Text.Json;
 using FikaFinans.Application.Pipeline;
-using FikaFinans.Application.Pipeline.Agents;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Pipeline.Steps;
 using FikaFinans.Domain.Pipeline;
+using FikaFinans.Infrastructure.Pipeline.Json;
 using NLog;
 
 namespace FikaFinans.Wpf.ViewModels.Steps;
 
 public sealed class Step1DataLoaderViewModel : StepViewModel
 {
-    private readonly IDataLoaderAgent? _agent;
     private readonly IStep01DataLoader? _step01;
 
     public override int StepNumber => 1;
@@ -21,12 +21,10 @@ public sealed class Step1DataLoaderViewModel : StepViewModel
     public Step1DataLoaderViewModel() { }
 
     public Step1DataLoaderViewModel(ILogger logger, IScheduler uiScheduler,
-        IDataLoaderAgent agent,
         IStep01DataLoader step01, IStepEventSource stepEvents,
         IPipelineSignalStreams pipelineSignals)
         : base(logger, uiScheduler)
     {
-        _agent = agent;
         _step01 = step01;
 
         // The tab follows the step rather than running it: whoever drove the handler —
@@ -54,19 +52,20 @@ public sealed class Step1DataLoaderViewModel : StepViewModel
             .Subscribe());
     }
 
+    /// <summary>
+    /// The debug button: joins every fund of the configured company through the step, and
+    /// shows the result. Never stored — a replaced output would change what step 2 reads.
+    /// </summary>
     protected override async Task RunStepCoreAsync()
     {
         // Null only under the designer's parameterless constructor.
-        if (_agent is null)
-            return;
-        if (string.IsNullOrEmpty(IsoWeek))
-        {
-            OutputSummaryText = "Select a week in the run bar first";
-            return;
-        }
+        if (_step01 is null) return;
 
-        await Task.Run(() => _agent.Run(Family, IsoWeek, RunId));
-        await LoadOutputAsync();
+        var output = await _step01.ComputeOutputAsync();
+
+        // The funds only, the same shape a stored output reads back as.
+        OutputJson = JsonSerializer.Serialize(output.Funds, JsonOptions.Default);
+        OutputSummaryText = $"Debug run, not stored — {output.Funds.Count} funds — week {output.IsoWeek}";
     }
 
     /// <summary>

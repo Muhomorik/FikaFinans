@@ -885,6 +885,7 @@ public sealed class InfrastructureModule : Autofac.Module
                 signals: ctx.Resolve<IPipelineSignals>(),
                 stepEvents: ctx.Resolve<IStepEventPublisher>(),
                 agent: ctx.Resolve<IDataLoaderAgent>(),
+                latestNav: ctx.Resolve<ILatestNavProvider>(),
                 logger: LogManager.GetLogger(nameof(Step01DataLoaderHandler))))
             .As<IStep01DataLoader>()
             .InstancePerDependency();

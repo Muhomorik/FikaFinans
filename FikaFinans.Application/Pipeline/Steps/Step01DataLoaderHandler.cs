@@ -30,6 +30,7 @@ public sealed class Step01DataLoaderHandler : IStep01DataLoader
     private readonly IPipelineSignals _signals;
     private readonly IStepEventPublisher _stepEvents;
     private readonly IDataLoaderAgent _agent;
+    private readonly ILatestNavProvider _latestNav;
     private readonly ILogger _logger;
 
     /// <summary>
@@ -80,6 +81,7 @@ public sealed class Step01DataLoaderHandler : IStep01DataLoader
         IPipelineSignals signals,
         IStepEventPublisher stepEvents,
         IDataLoaderAgent agent,
+        ILatestNavProvider latestNav,
         ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -93,6 +95,7 @@ public sealed class Step01DataLoaderHandler : IStep01DataLoader
         ArgumentNullException.ThrowIfNull(signals);
         ArgumentNullException.ThrowIfNull(stepEvents);
         ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(latestNav);
         ArgumentNullException.ThrowIfNull(logger);
         
         _options = options;
@@ -106,6 +109,7 @@ public sealed class Step01DataLoaderHandler : IStep01DataLoader
         _signals = signals;
         _stepEvents = stepEvents;
         _agent = agent;
+        _latestNav = latestNav;
         _logger = logger;
     }
 
@@ -234,6 +238,74 @@ public sealed class Step01DataLoaderHandler : IStep01DataLoader
 
             return null;
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<DataLoaderOutput> ComputeOutputAsync(CancellationToken ct = default)
+    {
+        // The universe NAV Sync sees: each fund's latest NAV, narrowed to the configured
+        // company — the same rule the detector and step 9's barrier apply.
+        var navInfos = await _latestNav.GetLatestNavDatesAsync(ct).ConfigureAwait(false);
+        var funds = navInfos.Where(n => _options.MatchesCompany(new Company(n.CompanyName))).ToList();
+
+        if (funds.Count == 0)
+            throw new InvalidOperationException(
+                $"No fund belongs to company '{_options.CompanyFilter}' — nothing to load.");
+
+        var newestNav = funds.Max(f => f.NavDate);
+        var isoWeek = IsoWeek.FromDate(newestNav);
+        var runId = _runIdFactory.NewUniverseRunId(newestNav);
+        var family = new Company(_options.CompanyFilter);
+
+        _logger.Debug(
+            "Step 1 debug compute — runId={0}, week {1}, {2} fund(s)", runId.Value, isoWeek, funds.Count);
+
+        var metadata = new List<FundMetadata>(funds.Count);
+        var buckets = new Dictionary<Isin, IReadOnlyList<NavBucket>>(funds.Count);
+        var snapshots = new Dictionary<Isin, FundSnapshot>(funds.Count);
+
+        foreach (var fund in funds)
+        {
+            // Each fund at its own week, as its real run would read it.
+            var fundWeek = IsoWeek.FromDate(fund.NavDate);
+
+            var fundMetadata = await _metadata
+                .GetMetadataAsync(fund.Isin, family, fundWeek, ct)
+                .ConfigureAwait(false);
+
+            // A miss is logged, not thrown — the same as a real run: the fund produces no record.
+            if (fundMetadata is null)
+            {
+                _logger.Debug("Step 1 debug metadata miss — isin={0}", fund.Isin.Value);
+                continue;
+            }
+
+            metadata.Add(fundMetadata);
+
+            buckets[fund.Isin] = await _summary
+                .GetNavBucketsAsync(fund.Isin, family, fundWeek, ct)
+                .ConfigureAwait(false);
+
+            var snapshot = await _snapshots
+                .GetSnapshotAsync(fund.Isin, family, fundWeek, ct)
+                .ConfigureAwait(false);
+
+            if (snapshot is not null)
+                snapshots[fund.Isin] = snapshot;
+        }
+
+        // Portfolio-scoped, so read once for the whole universe rather than per fund.
+        var holdings = await _holdingsProvider.GetHoldingsAsync(ct).ConfigureAwait(false);
+        var structure = await _structureProvider.GetStructureAsync(ct).ConfigureAwait(false);
+
+        var output = _agent.RunInMemory(
+            family, isoWeek, runId, metadata, buckets, snapshots, holdings, structure);
+
+        _logger.Info(
+            "Step 1 debug compute done, not stored — runId={0}, week {1}, {2} of {3} fund(s)",
+            runId.Value, isoWeek, output.Funds.Count, funds.Count);
+
+        return output;
     }
 
     /// <summary>
