@@ -175,6 +175,18 @@ public sealed class RepositoryBackedIsinProgressStore : IIsinProgressStore
         => ListOrphanedAsync(StepId.DataLoader, startedBefore, ct);
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<IsinProgressEntity>> ListRowsAsync(CancellationToken ct = default)
+    {
+        var rows = await _isinProgress
+            .QueryPartitionAsync(IsinProgressPartition, ct)
+            .ConfigureAwait(false);
+
+        _logger.Trace("Progress list — {0} row(s)", rows.Count);
+
+        return rows;
+    }
+
+    /// <inheritdoc />
     public Task<IsinProgressEntity?> StartStep02Async(
         Isin isin, PipelineRunId runId, CancellationToken ct = default)
         => ContinueRunAsync(isin, runId, StepId.MetricsCalculator, ct);

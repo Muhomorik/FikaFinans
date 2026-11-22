@@ -72,6 +72,13 @@ public interface IIsinProgressStore
         DateTimeOffset startedBefore, CancellationToken ct = default);
 
     /// <summary>
+    /// Lists every progress row as stored, whatever its state or step — for a status view
+    /// that shows each fund. A read only: nothing is claimed, freed or rewritten.
+    /// </summary>
+    /// <returns>Every row; empty when no fund has been processed yet.</returns>
+    Task<IReadOnlyList<IsinProgressEntity>> ListRowsAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Records that this ISIN's run has reached step 2. A check and a mark, never a clear:
     /// step 1's output is step 2's input, so unlike <see cref="StartStep01Async"/> every
     /// column survives.
