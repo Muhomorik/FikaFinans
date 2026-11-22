@@ -272,7 +272,7 @@ public sealed class Step1FundsViewModel : ViewModelBase, IDisposable
         {
             // No ConfigureAwait(false): the collection is rebuilt on the UI thread.
             var universe = await _step01.ReadUniverseAsync();
-            var progress = await _progress.ListRowsAsync();
+            var progress = await _progress.ListStatusAsync();
             var byIsin = progress.ToDictionary(p => p.Isin, StringComparer.Ordinal);
 
             var selectedIsin = SelectedRow?.Isin;

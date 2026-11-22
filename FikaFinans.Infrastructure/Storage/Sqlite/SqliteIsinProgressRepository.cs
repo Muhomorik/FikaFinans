@@ -40,6 +40,36 @@ public sealed class SqliteIsinProgressRepository : IIsinProgressRepository
         return rows.Select(ToEntity).ToList();
     }
 
+    public async Task<IReadOnlyList<IsinProgressStatus>> QueryPartitionStatusAsync(string partitionKey, CancellationToken ct = default)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct);
+
+        // Projected in the query, so SQLite never reads Step02Json…Step10Json at all. The
+        // state is parsed after, as ToEntity does — it is a string column.
+        var rows = await db.IsinProgresses.AsNoTracking()
+            .Where(p => p.PartitionKey == partitionKey)
+            .Select(p => new
+            {
+                p.Isin, p.State, p.RunId, p.NavDate, p.CurrentStep, p.LatestProcessedNavDate,
+                p.ProcessingStartedAt, p.LastError, p.AttemptCount, p.Step01Json,
+            })
+            .ToListAsync(ct);
+
+        return rows.Select(r => new IsinProgressStatus
+        {
+            Isin = r.Isin,
+            State = ParseState(r.State),
+            RunId = r.RunId is null ? null : new PipelineRunId(r.RunId),
+            NavDate = r.NavDate,
+            CurrentStep = r.CurrentStep,
+            LatestProcessedNavDate = r.LatestProcessedNavDate,
+            ProcessingStartedAt = r.ProcessingStartedAt,
+            LastError = r.LastError,
+            AttemptCount = r.AttemptCount,
+            Step01Json = r.Step01Json,
+        }).ToList();
+    }
+
     public async Task UpsertAsync(IsinProgressEntity entity, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(entity);

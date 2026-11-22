@@ -511,10 +511,10 @@ public sealed class RepositoryBackedIsinProgressStoreTests
         Assert.That(orphaned.Select(r => r.Isin), Is.EqualTo(new[] { "LU0000000021" }));
     }
 
-    // ── ListRowsAsync ─────────────────────────────────────────────────
+    // ── ListStatusAsync ───────────────────────────────────────────────
 
     [Test]
-    public async Task ListRowsAsync_MixedRows_ReturnsEveryRowWhateverItsStateOrStep()
+    public async Task ListStatusAsync_MixedRows_ReturnsEveryRowWhateverItsStateOrStep()
     {
         // Arrange — a status view shows every fund, not only the ones a step would act on.
         await SeedRowAsync("LU0000000031", IsinProgressState.Processing, step: 1, startedAt: SessionStart);
@@ -523,7 +523,7 @@ public sealed class RepositoryBackedIsinProgressStoreTests
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act
-        var rows = await sut.ListRowsAsync();
+        var rows = await sut.ListStatusAsync();
 
         // Assert
         Assert.That(
@@ -537,7 +537,7 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public async Task ListRowsAsync_FinishedRow_CarriesItsStep01Json()
+    public async Task ListStatusAsync_FinishedRow_CarriesItsStep01Json()
     {
         // Arrange — the view reads the fund's step output off the row it already has.
         var step01Json = JsonSerializer.Serialize(MakeRecord(FundIsin), JsonOptions.Default);
@@ -555,20 +555,49 @@ public sealed class RepositoryBackedIsinProgressStoreTests
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act
-        var rows = await sut.ListRowsAsync();
+        var rows = await sut.ListStatusAsync();
 
         // Assert
         Assert.That(rows.Single().Step01Json, Is.EqualTo(step01Json));
     }
 
     [Test]
-    public async Task ListRowsAsync_NoRows_ReturnsEmpty()
+    public async Task ListStatusAsync_FailedRow_CarriesEveryStatusColumn()
+    {
+        // Arrange — the projection must not drop a column the view reads.
+        await _repo.UpsertAsync(new IsinProgressEntity
+        {
+            PartitionKey = Partition,
+            RowKey = FundIsin,
+            Isin = FundIsin,
+            State = IsinProgressState.Free,
+            RunId = RunId,
+            NavDate = Date2,
+            CurrentStep = 1,
+            LatestProcessedNavDate = Date1,
+            LastError = "metadata read failed",
+            AttemptCount = 2,
+            Step08Json = "not part of a status",
+        });
+        var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
+
+        // Act
+        var row = (await sut.ListStatusAsync()).Single();
+
+        // Assert
+        Assert.That(
+            (row.RunId, row.NavDate, row.LatestProcessedNavDate, row.LastError, row.AttemptCount),
+            Is.EqualTo(((PipelineRunId?)RunId, (DateTimeOffset?)Date2, (DateTimeOffset?)Date1, (string?)"metadata read failed", 2)));
+    }
+
+    [Test]
+    public async Task ListStatusAsync_NoRows_ReturnsEmpty()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act
-        var rows = await sut.ListRowsAsync();
+        var rows = await sut.ListStatusAsync();
 
         // Assert
         Assert.That(rows, Is.Empty);

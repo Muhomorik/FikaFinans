@@ -16,6 +16,12 @@ public interface IIsinProgressRepository
 
     Task<IReadOnlyList<IsinProgressEntity>> QueryPartitionAsync(string partitionKey, CancellationToken ct = default);
 
+    /// <summary>
+    /// Every row in the partition without <c>Step02Json</c> to <c>Step10Json</c> — the
+    /// columns a status view does not read, selected out rather than loaded and dropped.
+    /// </summary>
+    Task<IReadOnlyList<IsinProgressStatus>> QueryPartitionStatusAsync(string partitionKey, CancellationToken ct = default);
+
     Task UpsertAsync(IsinProgressEntity entity, CancellationToken ct = default);
 
     Task UpsertBatchAsync(string partitionKey, IReadOnlyList<IsinProgressEntity> entities, CancellationToken ct = default);

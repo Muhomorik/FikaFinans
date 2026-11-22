@@ -159,7 +159,7 @@ public sealed class Step1FundRowViewModel : ViewModelBase
     /// <summary>
     /// Takes what the fund's progress row says about step 1. Null means the fund has never run.
     /// </summary>
-    public void ApplyProgress(IsinProgressEntity? row)
+    public void ApplyProgress(IsinProgressStatus? row)
     {
         if (row is null)
         {
