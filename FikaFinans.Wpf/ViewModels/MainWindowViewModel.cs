@@ -48,6 +48,15 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     private int _selectedTabIndex;
     private CancellationTokenSource _runCts = new();
 
+    /// <summary>
+    /// How Run All's step 1 ended — tracked here because the Step 1 tab shows funds, not
+    /// the universe-wide run, so it is not one of the <see cref="StepViewModel"/>s.
+    /// </summary>
+    private StepStatus _runAllStep1Status = StepStatus.Pending;
+
+    /// <summary>Tab index of the Step 1 tab — its step number, like every step tab.</summary>
+    private const int Step1TabIndex = 1;
+
     public string Title
     {
         get => _title;
@@ -116,9 +125,11 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
             }
 
             // Step tabs sit at the index of their step number. Each runs its first-open work
-            // once per session — steps 1 and 2 recover their orphaned runs there. Not awaited:
-            // OnOpenedAsync catches everything itself.
-            if (_stepsByNumber is not null && _stepsByNumber.TryGetValue(value, out var step))
+            // once per session — the signal-driven steps recover their orphaned runs there, and
+            // the Step 1 tab also loads its grid. Not awaited: OnOpenedAsync catches everything.
+            if (value == Step1TabIndex && Step1Tab is not null)
+                _ = Step1Tab.OnOpenedAsync();
+            else if (_stepsByNumber is not null && _stepsByNumber.TryGetValue(value, out var step))
                 _ = step.OnOpenedAsync();
         }
     }
@@ -128,7 +139,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
 
     // ── Tab ViewModels ────────────────────────────────────────────────
     public BankViewModel? BankTab { get; private set; }
-    public Step1DataLoaderViewModel? Step1Tab { get; private set; }
+    public Step1FundsViewModel? Step1Tab { get; private set; }
     public Step2MetricsCalculatorViewModel? Step2Tab { get; private set; }
     public Step3MacroAnalystViewModel? Step3Tab { get; private set; }
     public Step4SignalScorerViewModel? Step4Tab { get; private set; }
@@ -200,7 +211,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         if (_scope is null) return;
 
         BankTab = _scope.Resolve<BankViewModel>();
-        Step1Tab = _scope.Resolve<Step1DataLoaderViewModel>();
+        Step1Tab = _scope.Resolve<Step1FundsViewModel>();
         Step2Tab = _scope.Resolve<Step2MetricsCalculatorViewModel>();
         Step3Tab = _scope.Resolve<Step3MacroAnalystViewModel>();
         Step4Tab = _scope.Resolve<Step4SignalScorerViewModel>();
@@ -232,9 +243,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         // Cache the step-number → VM lookup once VMs are resolved, then subscribe
         // to the orchestrator's event stream. UI scheduler ensures property
         // changes raise on the dispatcher thread.
+        // Step 1 is not here: its tab shows funds, and Run All's step 1 is tracked in OnStepEvent.
         _stepsByNumber = new Dictionary<int, StepViewModel>
         {
-            [1] = Step1Tab!, [2] = Step2Tab!, [3] = Step3Tab!,  [4] = Step4Tab!,  [5] = Step5Tab!,
+            [2] = Step2Tab!, [3] = Step3Tab!,  [4] = Step4Tab!,  [5] = Step5Tab!,
             [6] = Step6Tab!, [7] = Step7Tab!, [8] = Step8Tab!,  [9] = Step9Tab!,  [10] = Step10Tab!,
         };
         _runner = _scope.Resolve<IPipelineRunner>();
@@ -249,9 +261,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
 
     private void PushContextToAllSteps()
     {
+        // The Step 1 tab reads its week and company itself, so it takes no context.
         var steps = new StepViewModel?[]
         {
-            Step1Tab, Step2Tab, Step3Tab, Step4Tab, Step5Tab,
+            Step2Tab, Step3Tab, Step4Tab, Step5Tab,
             Step6Tab, Step7Tab, Step8Tab, Step9Tab, Step10Tab
         };
         foreach (var vm in steps.OfType<StepViewModel>())
@@ -289,9 +302,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
 
         var steps = new StepViewModel?[]
         {
-            Step1Tab, Step2Tab, Step3Tab, Step4Tab, Step5Tab,
+            Step2Tab, Step3Tab, Step4Tab, Step5Tab,
             Step6Tab, Step7Tab, Step8Tab, Step9Tab, Step10Tab
         };
+        _runAllStep1Status = StepStatus.Pending;
 
         // Push week / family / runId so each VM can resolve its output path
         // when LoadOutputAsync is called from the event handler.
@@ -318,18 +332,21 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
 
         IsRunning = false;
 
-        var completedSteps = steps.OfType<StepViewModel>().Count(v => v.Status == StepStatus.Ok);
-        var errorStep = steps.OfType<StepViewModel>().FirstOrDefault(v => v.Status == StepStatus.Error);
+        var completedSteps = steps.OfType<StepViewModel>().Count(v => v.Status == StepStatus.Ok)
+                             + (_runAllStep1Status == StepStatus.Ok ? 1 : 0);
+        var errorStepNumber = _runAllStep1Status == StepStatus.Error
+            ? 1
+            : steps.OfType<StepViewModel>().FirstOrDefault(v => v.Status == StepStatus.Error)?.StepNumber;
 
         if (ct.IsCancellationRequested)
         {
             RunStatusText = "Stopped";
             StatusBarText = $"Run {RunId} stopped by user";
         }
-        else if (errorStep is not null)
+        else if (errorStepNumber is { } failedAt)
         {
-            RunStatusText = $"Error at step {errorStep.StepNumber}";
-            StatusBarText = $"Run {RunId} failed at step {errorStep.StepNumber}";
+            RunStatusText = $"Error at step {failedAt}";
+            StatusBarText = $"Run {RunId} failed at step {failedAt}";
         }
         else if (allOk)
         {
@@ -348,6 +365,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     /// </summary>
     private void OnStepEvent(StepEvent evt)
     {
+        // Run All's step 1 is universe-wide, and the Step 1 tab shows funds — so the run bar
+        // follows it here instead. Per-fund ticks reach that tab through IStepEventSource.
+        if (evt.Step == StepId.DataLoader)
+        {
+            if (evt.Isin is null) ApplyRunAllStep1Event(evt);
+            return;
+        }
+
         if (_stepsByNumber is null) return;
         if (!_stepsByNumber.TryGetValue(evt.Step.Value, out var vm)) return;
 
@@ -396,6 +421,31 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
                 vm.ErrorText = evt.Message ?? "unknown error";
                 if (evt.Duration is { } failDur)
                     vm.DurationText = $"{failDur.TotalSeconds:N1} s";
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Follows Run All's universe-wide step 1 on the run bar — the work a step tab's status
+    /// does for the other steps.
+    /// </summary>
+    private void ApplyRunAllStep1Event(StepEvent evt)
+    {
+        switch (evt.Kind)
+        {
+            case StepEventKind.Started:
+                _runAllStep1Status = StepStatus.Running;
+                SelectedTabIndex = Step1TabIndex;
+                RunStatusText = "Step 1/10…";
+                break;
+
+            case StepEventKind.Succeeded:
+                _runAllStep1Status = StepStatus.Ok;
+                break;
+
+            case StepEventKind.Failed:
+                _runAllStep1Status = StepStatus.Error;
+                _logger?.Error("Run All step 1 failed: {0}", evt.Message ?? "unknown error");
                 break;
         }
     }

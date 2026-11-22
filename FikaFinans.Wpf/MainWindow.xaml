@@ -174,7 +174,7 @@
                         <TextBlock Text=" 1 Data" FontSize="12" VerticalAlignment="Center"/>
                     </StackPanel>
                 </TabItem.Header>
-                <stepViews:StepView DataContext="{Binding Step1Tab}"/>
+                <stepViews:Step1FundsView DataContext="{Binding Step1Tab}"/>
             </TabItem>
 
             <!-- 2 · Metrics -->
