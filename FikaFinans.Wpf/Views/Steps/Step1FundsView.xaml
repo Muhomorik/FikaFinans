@@ -153,7 +153,9 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="ISIN" Binding="{Binding Isin}" Width="Auto"/>
+                            <!-- Sized to the cells: every ISIN is 12 characters, so the column ends up a
+                                 fixed width that fits whatever the font or display scaling. -->
+                            <DataGridTextColumn Header="ISIN" Binding="{Binding Isin}" Width="SizeToCells"/>
                             <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="160"/>
                             <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="Auto"/>
                             <DataGridTextColumn Header="Layer" Binding="{Binding Layer}" Width="Auto"/>
