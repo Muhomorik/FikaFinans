@@ -7,25 +7,25 @@ using FikaFinans.Wpf.ViewModels.Steps;
 namespace FikaFinans.Wpf.Views.Converters;
 
 /// <summary>
-/// Maps a <see cref="Step1FundStatus"/> to the theme's status brush, so the Step 1 grid uses
-/// the same colours as NAV Sync: running = warning (orange, NAV Sync's Processing), done =
+/// Maps a <see cref="FundStepStatus"/> to the theme's status brush, so the per-fund step grids
+/// use the same colours as NAV Sync: running = warning (orange, NAV Sync's Processing), done =
 /// success (green), failed = error (red), not run = muted (gray).
 /// </summary>
 /// <remarks>
 /// Looks the brushes up in <c>FikaFinansTheme.xaml</c> rather than repeating their colours,
-/// so a theme change reaches the grid too.
+/// so a theme change reaches the grids too.
 /// </remarks>
-public sealed class Step1FundStatusToBrushConverter : IValueConverter
+public sealed class FundStepStatusToBrushConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
-        if (value is not Step1FundStatus status) return DependencyProperty.UnsetValue;
+        if (value is not FundStepStatus status) return DependencyProperty.UnsetValue;
 
         var key = status switch
         {
-            Step1FundStatus.Running => "ff.WarningBrush",
-            Step1FundStatus.Done => "ff.SuccessBrush",
-            Step1FundStatus.Failed => "ff.ErrorBrush",
+            FundStepStatus.Running => "ff.WarningBrush",
+            FundStepStatus.Done => "ff.SuccessBrush",
+            FundStepStatus.Failed => "ff.ErrorBrush",
             _ => "ff.MutedBrush",
         };
 

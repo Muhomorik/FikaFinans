@@ -14,7 +14,7 @@
     mc:Ignorable="d">
 
     <UserControl.Resources>
-        <converters:Step1FundStatusToBrushConverter x:Key="fundStatusBrush"/>
+        <converters:FundStepStatusToBrushConverter x:Key="fundStatusBrush"/>
         <BooleanToVisibilityConverter x:Key="boolToVisibility"/>
     </UserControl.Resources>
 
@@ -113,15 +113,15 @@
                         <RadioButton Content="Running" GroupName="StatusFilter" FontSize="11" Margin="8,0,0,0"
                                      VerticalAlignment="Center"
                                      Command="{Binding SetStatusFilterCommand}"
-                                     CommandParameter="{x:Static steps:Step1FundStatus.Running}"/>
+                                     CommandParameter="{x:Static steps:FundStepStatus.Running}"/>
                         <RadioButton Content="Done" GroupName="StatusFilter" FontSize="11" Margin="8,0,0,0"
                                      VerticalAlignment="Center"
                                      Command="{Binding SetStatusFilterCommand}"
-                                     CommandParameter="{x:Static steps:Step1FundStatus.Done}"/>
+                                     CommandParameter="{x:Static steps:FundStepStatus.Done}"/>
                         <RadioButton Content="Failed" GroupName="StatusFilter" FontSize="11" Margin="8,0,0,0"
                                      VerticalAlignment="Center"
                                      Command="{Binding SetStatusFilterCommand}"
-                                     CommandParameter="{x:Static steps:Step1FundStatus.Failed}"/>
+                                     CommandParameter="{x:Static steps:FundStepStatus.Failed}"/>
                         <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                                  mah:TextBoxHelper.Watermark="Search ISIN or name…"
                                  mah:TextBoxHelper.ClearTextButton="True"
