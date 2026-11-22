@@ -35,6 +35,8 @@ public sealed class Step1FundsViewModel : ViewModelBase, IDisposable
     private static readonly DateTimeOffset SessionStartedAt =
         new(System.Diagnostics.Process.GetCurrentProcess().StartTime);
 
+    private const string LoadingText = "Loading funds…";
+
     private readonly ILogger? _logger;
     private readonly IStep01DataLoader? _step01;
     private readonly INavSignalPublisher? _publisher;
@@ -238,11 +240,15 @@ public sealed class Step1FundsViewModel : ViewModelBase, IDisposable
         if (_opened) return;
         _opened = true;
 
+        // Busy before the first await, so the spinner shows while the tab paints.
+        IsBusy = true;
+        SummaryText = LoadingText;
         try
         {
             if (_step01 is not null)
             {
-                var failed = await _step01.FailOrphanedRunsAsync(SessionStartedAt);
+                var step01 = _step01;
+                var failed = await Task.Run(() => step01.FailOrphanedRunsAsync(SessionStartedAt));
                 if (failed > 0)
                     _logger?.Info("Step 1 tab: {0} orphaned run(s) failed", failed);
             }
@@ -253,7 +259,9 @@ public sealed class Step1FundsViewModel : ViewModelBase, IDisposable
         {
             // Caught here: nothing awaits this, so an escaping exception would be lost.
             _logger?.Error(ex, "Step 1 tab first-open work failed");
+            SummaryText = "Load failed — see log.";
         }
+        finally { IsBusy = false; }
     }
 
     public void Dispose() => _disposables.Dispose();
@@ -265,11 +273,14 @@ public sealed class Step1FundsViewModel : ViewModelBase, IDisposable
         if (_step01 is null) return;
 
         IsBusy = true;
+        SummaryText = LoadingText;
         try
         {
-            // No ConfigureAwait(false): the collection is rebuilt on the UI thread.
-            var universe = await _step01.ReadUniverseAsync();
-            var progress = await _step01.ReadStatusAsync();
+            // Microsoft.Data.Sqlite's async calls run synchronously, so the reads go to the
+            // thread pool; awaiting Task.Run comes back to the UI thread to rebuild the rows.
+            var step01 = _step01;
+            var (universe, progress) = await Task.Run(async () =>
+                (await step01.ReadUniverseAsync(), await step01.ReadStatusAsync()));
             var byIsin = progress.ToDictionary(p => p.Isin, StringComparer.Ordinal);
 
             var selectedIsin = SelectedRow?.Isin;
@@ -302,7 +313,8 @@ public sealed class Step1FundsViewModel : ViewModelBase, IDisposable
         IsBusy = true;
         try
         {
-            var output = await _step01.ComputeOutputAsync();
+            var step01 = _step01;
+            var output = await Task.Run(() => step01.ComputeOutputAsync());
 
             // The debug run is not one fund's, so it replaces the selection in the panel.
             SelectedRow = null;
@@ -378,7 +390,8 @@ public sealed class Step1FundsViewModel : ViewModelBase, IDisposable
         row.NavDate = done.NavDate;
         row.RunId = done.RunId;
 
-        var output = await _step01.ReadOutputAsync(done.RunId);
+        var step01 = _step01;
+        var output = await Task.Run(() => step01.ReadOutputAsync(done.RunId));
         var record = output?.Funds.FirstOrDefault(f => f.Isin == done.Isin);
         row.SetOutput(record is null ? null : JsonSerializer.Serialize(record, JsonOptions.Default));
 
