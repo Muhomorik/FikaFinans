@@ -59,6 +59,14 @@ public interface IStep01DataLoader
     Task<StepOutput?> ReadOutputAsync(PipelineRunId runId, CancellationToken ct = default);
 
     /// <summary>
+    /// Lists the funds step 1 covers — each fund's latest NAV, filtered by
+    /// <see cref="NavSyncOptions.CompanyFilter"/> — with the latest week the source has data
+    /// for. A read for a view, never a trigger.
+    /// </summary>
+    /// <returns>The universe; no funds and an empty week when none belongs to the company.</returns>
+    Task<Step01Universe> ReadUniverseAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// The debug run: joins every fund in the universe — each fund's latest NAV, filtered by
     /// <see cref="NavSyncOptions.CompanyFilter"/> — the way a real run joins one, and returns
     /// the result. Neither claims a row, writes the store, emits nor reports — a debug run

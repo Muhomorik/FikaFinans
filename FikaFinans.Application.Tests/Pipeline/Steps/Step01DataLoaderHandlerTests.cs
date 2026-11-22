@@ -267,6 +267,82 @@ public sealed class Step01DataLoaderHandlerTests
         });
     }
 
+    // ── ReadUniverseAsync ─────────────────────────────────────────────
+
+    [Test]
+    public async Task ReadUniverseAsync_FundsOfSeveralCompanies_ListsOnlyTheConfiguredCompanysFunds()
+    {
+        // Arrange
+        ArrangeUniverse(
+            new FundNavInfo(new Isin("LU0000000021"), NewestNav, "TestCo", "Fund 21"),
+            new FundNavInfo(new Isin("LU0000000022"), OlderNav, "testco", "Fund 22"),
+            new FundNavInfo(new Isin("LU0000000023"), NewestNav, "OtherCo", "Fund 23"));
+        var sut = CreateSut();
+
+        // Act
+        var universe = await sut.ReadUniverseAsync();
+
+        // Assert
+        Assert.That(
+            universe.Funds.Select(f => (f.Isin.Value, f.Name, f.LatestNavDate)).OrderBy(f => f.Value),
+            Is.EqualTo(new[] { ("LU0000000021", "Fund 21", NewestNav), ("LU0000000022", "Fund 22", OlderNav) }));
+    }
+
+    [Test]
+    public async Task ReadUniverseAsync_FundsOnDifferentDates_WeekIsTheNewestNavDatesWeek()
+    {
+        // Arrange — the latest week the source has data for.
+        ArrangeUniverse(
+            new FundNavInfo(new Isin("LU0000000021"), NewestNav.AddDays(-14), "TestCo", "Fund 21"),
+            new FundNavInfo(new Isin("LU0000000022"), NewestNav, "TestCo", "Fund 22"));
+        var sut = CreateSut();
+
+        // Act
+        var universe = await sut.ReadUniverseAsync();
+
+        // Assert
+        Assert.That(universe.Week, Is.EqualTo(IsoWeek.FromDate(NewestNav)));
+    }
+
+    [Test]
+    public async Task ReadUniverseAsync_MetadataForOneFundOnly_CarriesThatCategoryAndLeavesTheOtherEmpty()
+    {
+        // Arrange — metadata is read once for the week, not per fund.
+        ArrangeUniverse(
+            new FundNavInfo(new Isin("LU0000000021"), NewestNav, "TestCo", "Fund 21"),
+            new FundNavInfo(new Isin("LU0000000022"), NewestNav, "TestCo", "Fund 22"));
+        _fixture.Freeze<Mock<IFundMetadataProvider>>()
+            .Setup(x => x.ListMetadataAsync(new Company("TestCo"), IsoWeek.FromDate(NewestNav), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([MakeMetadata("LU0000000021", category: "Branschfond, Energi")]);
+        var sut = CreateSut();
+
+        // Act
+        var universe = await sut.ReadUniverseAsync();
+
+        // Assert
+        Assert.That(
+            universe.Funds.Select(f => (f.Isin.Value, f.Category)).OrderBy(f => f.Value),
+            Is.EqualTo(new[] { ("LU0000000021", "Branschfond, Energi"), ("LU0000000022", string.Empty) }));
+    }
+
+    [Test]
+    public async Task ReadUniverseAsync_NoFundMatchesCompany_ReturnsNoFundsAndAnEmptyWeek()
+    {
+        // Arrange — an empty list is an ordinary outcome for a view, not an error.
+        ArrangeUniverse(new FundNavInfo(new Isin("LU0000000023"), NewestNav, "OtherCo", "Fund 23"));
+        var sut = CreateSut();
+
+        // Act
+        var universe = await sut.ReadUniverseAsync();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(universe.Funds, Is.Empty);
+            Assert.That(universe.Week, Is.EqualTo(IsoWeek.Empty));
+        });
+    }
+
     /// <summary>
     /// Freezes the seams a debug run reads: the latest NAV per fund, metadata for every fund
     /// asked about, and an agent that returns a fixed output.
@@ -315,13 +391,13 @@ public sealed class Step01DataLoaderHandlerTests
         return (agent, output);
     }
 
-    private static FundMetadata MakeMetadata(string isin) => new()
+    private static FundMetadata MakeMetadata(string isin, string category = "Globalfond") => new()
     {
         Isin = isin,
         Name = $"Fund {isin}",
         CompanyName = "TestCo",
         CurrencyCode = "SEK",
-        Category = "Globalfond",
+        Category = category,
         FundType = "EQUITY_FUND",
         ManagedType = "ACTIVE",
         RecommendedHoldingPeriod = "FIVE_YEAR",

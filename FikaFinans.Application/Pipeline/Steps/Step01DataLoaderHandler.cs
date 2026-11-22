@@ -241,12 +241,52 @@ public sealed class Step01DataLoaderHandler : IStep01DataLoader
     }
 
     /// <inheritdoc />
+    public async Task<Step01Universe> ReadUniverseAsync(CancellationToken ct = default)
+    {
+        var funds = await ReadCompanyNavsAsync(ct).ConfigureAwait(false);
+
+        if (funds.Count == 0)
+        {
+            _logger.Debug("Step 1 universe empty — company '{0}'", _options.CompanyFilter);
+            return new Step01Universe(IsoWeek.Empty, Array.Empty<Step01Fund>());
+        }
+
+        var week = IsoWeek.FromDate(funds.Max(f => f.NavDate));
+
+        // One read for the week rather than one per fund — only the category is taken from it.
+        var metadata = await _metadata
+            .ListMetadataAsync(new Company(_options.CompanyFilter), week, ct)
+            .ConfigureAwait(false);
+        // First row wins: a repeated ISIN must not cost the whole view.
+        var categories = metadata.DistinctBy(m => m.Isin).ToDictionary(m => m.Isin, m => m.Category);
+
+        var universe = funds
+            .Select(f => new Step01Fund(
+                f.Isin, f.Name, categories.GetValueOrDefault(f.Isin, string.Empty), f.NavDate))
+            .ToList();
+
+        _logger.Debug(
+            "Step 1 universe — week {0}, {1} fund(s), {2} with metadata",
+            week, universe.Count, universe.Count(f => f.Category.Length > 0));
+
+        return new Step01Universe(week, universe);
+    }
+
+    /// <summary>
+    /// The universe NAV Sync sees: each fund's latest NAV, narrowed to the configured
+    /// company — the same rule the detector and step 9's barrier apply.
+    /// </summary>
+    private async Task<IReadOnlyList<FundNavInfo>> ReadCompanyNavsAsync(CancellationToken ct)
+    {
+        var navInfos = await _latestNav.GetLatestNavDatesAsync(ct).ConfigureAwait(false);
+
+        return navInfos.Where(n => _options.MatchesCompany(new Company(n.CompanyName))).ToList();
+    }
+
+    /// <inheritdoc />
     public async Task<DataLoaderOutput> ComputeOutputAsync(CancellationToken ct = default)
     {
-        // The universe NAV Sync sees: each fund's latest NAV, narrowed to the configured
-        // company — the same rule the detector and step 9's barrier apply.
-        var navInfos = await _latestNav.GetLatestNavDatesAsync(ct).ConfigureAwait(false);
-        var funds = navInfos.Where(n => _options.MatchesCompany(new Company(n.CompanyName))).ToList();
+        var funds = await ReadCompanyNavsAsync(ct).ConfigureAwait(false);
 
         if (funds.Count == 0)
             throw new InvalidOperationException(
