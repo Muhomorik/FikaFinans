@@ -60,7 +60,8 @@ public sealed class Step1FundsViewModel : FundStepTabViewModel<Step1FundRowViewM
     /// <summary>Every fund in the universe through the step, in one agent call.</summary>
     protected override async Task<(IReadOnlyList<FundRecord> Funds, string Title)> ComputeDebugRunAsync()
     {
-        var output = await Step01.ComputeOutputAsync();
+        var step01 = Step01;
+        var output = await Task.Run(() => step01.ComputeOutputAsync());
         return (output.Funds, $"Debug run, not stored — {output.Funds.Count} funds — week {output.IsoWeek}");
     }
 

@@ -243,8 +243,20 @@ public abstract class FundStepTabViewModel<TRow> : ViewModelBase, IDisposable
     /// <summary>One run's stored output at the step; null when there is none.</summary>
     protected abstract Task<StepOutput?> ReadOutputAsync(PipelineRunId runId);
 
-    /// <summary>The header's debug run: the records it computed and the panel's title for them.</summary>
+    /// <summary>
+    /// The header's debug run: the records it computed and the panel's title for them. Called
+    /// on the UI thread, so it can read the rows; it moves its own store and agent work to the
+    /// thread pool.
+    /// </summary>
     protected abstract Task<(IReadOnlyList<FundRecord> Funds, string Title)> ComputeDebugRunAsync();
+
+    /// <summary>
+    /// Another step's per-fund event, for a step whose rows react to it. The base has already
+    /// moved "At step" on a start.
+    /// </summary>
+    protected virtual void OnOtherStepEvent(TRow row, StepEvent tick)
+    {
+    }
 
     /// <summary>True for the step's own done-signal.</summary>
     protected abstract bool IsDoneSignal(IStepDoneSignal signal);
@@ -332,7 +344,7 @@ public abstract class FundStepTabViewModel<TRow> : ViewModelBase, IDisposable
         IsBusy = true;
         try
         {
-            var (funds, title) = await Task.Run(ComputeDebugRunAsync);
+            var (funds, title) = await ComputeDebugRunAsync();
             ShowDebugRun(JsonSerializer.Serialize(funds, JsonOptions.Default), title);
         }
         catch (Exception ex)
@@ -364,7 +376,13 @@ public abstract class FundStepTabViewModel<TRow> : ViewModelBase, IDisposable
         if (tick.Kind == StepEventKind.Started)
             row.CurrentStep = tick.Step.Value;
 
-        if (tick.Step != Step) return;
+        if (tick.Step != Step)
+        {
+            OnOtherStepEvent(row, tick);
+            RaisePropertyChanged(nameof(StatusPip));
+            if (row == SelectedRow) ShowSelectedRow();
+            return;
+        }
 
         switch (tick.Kind)
         {
