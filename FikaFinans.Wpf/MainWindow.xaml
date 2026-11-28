@@ -200,7 +200,7 @@
                         <TextBlock Text=" 3 Macro" FontSize="12" VerticalAlignment="Center"/>
                     </StackPanel>
                 </TabItem.Header>
-                <stepViews:StepView DataContext="{Binding Step3Tab}"/>
+                <stepViews:Step3FundsView DataContext="{Binding Step3Tab}"/>
             </TabItem>
 
             <!-- 4 · Signal -->
