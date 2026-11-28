@@ -419,6 +419,10 @@ public sealed class Step05MacroAlignerHandler : IStep05MacroAligner
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync(CancellationToken ct = default)
+        => _progress.ListStatusAsync(StepId.MacroAligner, ct);
+
+    /// <inheritdoc />
     public async Task<DataLoaderOutput> ComputeOutputAsync(
         PipelineRunId runId, IsoWeek isoWeek, CancellationToken ct = default)
     {

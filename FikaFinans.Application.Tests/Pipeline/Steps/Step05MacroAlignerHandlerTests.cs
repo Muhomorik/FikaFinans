@@ -6,6 +6,7 @@ using FikaFinans.Application.Pipeline.Macro;
 using FikaFinans.Application.Pipeline.Progress;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Pipeline.Steps;
+using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
@@ -474,6 +475,29 @@ public sealed class Step05MacroAlignerHandlerTests
 
         // Assert
         Assert.That(output, Is.Null);
+    }
+
+    // ── ReadStatusAsync ───────────────────────────────────────────────
+
+    [Test]
+    public async Task ReadStatusAsync_StoreHasRows_ReturnsWhatTheStoreListsForStep5()
+    {
+        // Arrange — the tab reads progress through the step, with step 5's output on it.
+        IReadOnlyList<IsinProgressStatus> stored =
+        [
+            new() { Isin = "LU0000000051", State = IsinProgressState.Processing, CurrentStep = 5 },
+            new() { Isin = "LU0000000052", State = IsinProgressState.Free, CurrentStep = 8, OutputJson = "{}" },
+        ];
+        _progress
+            .Setup(x => x.ListStatusAsync(StepId.MacroAligner, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored);
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.ReadStatusAsync();
+
+        // Assert
+        Assert.That(result, Is.SameAs(stored));
     }
 
     // ── FailOrphanedRunsAsync ─────────────────────────────────────────
