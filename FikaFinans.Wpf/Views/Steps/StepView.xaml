@@ -7,7 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:controls="clr-namespace:FikaFinans.Wpf.Views.Controls"
     xmlns:steps="clr-namespace:FikaFinans.Wpf.ViewModels.Steps"
-    d:DataContext="{d:DesignInstance Type=steps:Step5MacroAlignerViewModel, IsDesignTimeCreatable=True}"
+    d:DataContext="{d:DesignInstance Type=steps:Step6CatalystTaggerViewModel, IsDesignTimeCreatable=True}"
     d:DesignHeight="600"
     d:DesignWidth="1048"
     mc:Ignorable="d">

@@ -226,7 +226,7 @@
                         <TextBlock Text=" 5 Align" FontSize="12" VerticalAlignment="Center"/>
                     </StackPanel>
                 </TabItem.Header>
-                <stepViews:StepView DataContext="{Binding Step5Tab}"/>
+                <stepViews:Step5FundsView DataContext="{Binding Step5Tab}"/>
             </TabItem>
 
             <!-- 6 · Catalyst -->
