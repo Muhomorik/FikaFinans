@@ -418,6 +418,10 @@ public sealed class Step04SignalScorerHandler : IStep04SignalScorer
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync(CancellationToken ct = default)
+        => _progress.ListStatusAsync(StepId.SignalScorer, ct);
+
+    /// <inheritdoc />
     public async Task<DataLoaderOutput> ComputeOutputAsync(
         PipelineRunId runId, IsoWeek isoWeek, CancellationToken ct = default)
     {
