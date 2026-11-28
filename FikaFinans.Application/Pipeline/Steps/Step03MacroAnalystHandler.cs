@@ -474,6 +474,10 @@ public sealed class Step03MacroAnalystHandler : IStep03MacroAnalyst
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync(CancellationToken ct = default)
+        => _progress.ListStatusAsync(StepId.MacroAnalyst, ct);
+
+    /// <inheritdoc />
     /// <remarks>
     /// Locals only, never this run's fields: the tab holds one handler for its reads, and a
     /// debug run must not leave state behind for them.

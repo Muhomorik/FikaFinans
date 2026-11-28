@@ -1,4 +1,5 @@
 using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Domain.Macro;
 using FikaFinans.Domain.Pipeline;
 
@@ -72,6 +73,18 @@ public interface IStep03MacroAnalyst
     /// </summary>
     /// <returns><c>null</c> when nothing is stored, or the store could not be read.</returns>
     Task<MacroContext?> ReadContextAsync(IsoWeek isoWeek, CancellationToken ct = default);
+
+    /// <summary>
+    /// Every fund's stored progress with step 3's output, and no other step's — so a view of
+    /// step 3 reads it through the step rather than the store. A read, never a trigger.
+    /// </summary>
+    /// <returns>
+    /// One status per fund with a progress row; empty when none has run.
+    /// <see cref="IsinProgressStatus.OutputJson"/> holds <c>Step03Json</c> — step 2's record,
+    /// unchanged, so it tells done from not reached; the week's context comes from
+    /// <see cref="ReadContextAsync"/>.
+    /// </returns>
+    Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync(CancellationToken ct = default);
 
     /// <summary>
     /// The debug run: computes a context from the latest reports up to
