@@ -213,7 +213,7 @@
                         <TextBlock Text=" 4 Signal" FontSize="12" VerticalAlignment="Center"/>
                     </StackPanel>
                 </TabItem.Header>
-                <stepViews:StepView DataContext="{Binding Step4Tab}"/>
+                <stepViews:Step4FundsView DataContext="{Binding Step4Tab}"/>
             </TabItem>
 
             <!-- 5 · Align -->
