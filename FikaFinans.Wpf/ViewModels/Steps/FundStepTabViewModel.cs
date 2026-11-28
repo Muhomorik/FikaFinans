@@ -240,15 +240,31 @@ public abstract class FundStepTabViewModel<TRow> : ViewModelBase, IDisposable
     /// <summary>Every fund's progress, with the step's output as <c>OutputJson</c>.</summary>
     protected abstract Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync();
 
-    /// <summary>One run's stored output at the step; null when there is none.</summary>
-    protected abstract Task<StepOutput?> ReadOutputAsync(PipelineRunId runId);
+    /// <summary>
+    /// The step's done-signal for a row's fund. Called on the UI thread; it moves its own
+    /// reads to the thread pool. A step whose row shows its stored record calls
+    /// <see cref="LoadStoredRecordAsync"/>.
+    /// </summary>
+    protected abstract Task OnDoneAsync(TRow row, IStepDoneSignal done);
 
     /// <summary>
-    /// The header's debug run: the records it computed and the panel's title for them. Called
-    /// on the UI thread, so it can read the rows; it moves its own store and agent work to the
+    /// The header's debug run: the JSON it computed and the panel's title for it. Called on
+    /// the UI thread, so it can read the rows; it moves its own store and agent work to the
     /// thread pool.
     /// </summary>
-    protected abstract Task<(IReadOnlyList<FundRecord> Funds, string Title)> ComputeDebugRunAsync();
+    protected abstract Task<(string Json, string Title)> ComputeDebugRunAsync();
+
+    /// <summary>
+    /// After a refresh has rebuilt the rows, before the selection is restored — for a step
+    /// whose rows need more than the status read. Called on the UI thread.
+    /// </summary>
+    protected virtual Task OnRowsLoadedAsync() => Task.CompletedTask;
+
+    /// <summary>What the output panel shows for the selected row; the row's stored output by default.</summary>
+    protected virtual string PanelJsonFor(TRow row) => row.OutputJson;
+
+    /// <summary>The output panel's title for the selected row; its run id by default.</summary>
+    protected virtual string PanelTitleFor(TRow row) => row.RunIdText;
 
     /// <summary>
     /// Another step's per-fund event, for a step whose rows react to it. The base has already
@@ -324,6 +340,8 @@ public abstract class FundStepTabViewModel<TRow> : ViewModelBase, IDisposable
                 Rows.Add(row);
             }
 
+            await OnRowsLoadedAsync();
+
             WeekLabel = string.IsNullOrEmpty(universe.Week.Value) ? FundStepRowViewModel.Unknown : universe.Week.Value;
             SummaryText = $"{Rows.Count} funds";
             SelectedRow = Rows.FirstOrDefault(r => r.Isin == selectedIsin);
@@ -344,8 +362,8 @@ public abstract class FundStepTabViewModel<TRow> : ViewModelBase, IDisposable
         IsBusy = true;
         try
         {
-            var (funds, title) = await ComputeDebugRunAsync();
-            ShowDebugRun(JsonSerializer.Serialize(funds, JsonOptions.Default), title);
+            var (json, title) = await ComputeDebugRunAsync();
+            ShowDebugRun(json, title);
         }
         catch (Exception ex)
         {
@@ -411,23 +429,37 @@ public abstract class FundStepTabViewModel<TRow> : ViewModelBase, IDisposable
         var row = Find(done.Isin);
         if (row is null) return;
 
-        row.NavDate = done.NavDate;
-        row.RunId = done.RunId;
-
-        var output = await Task.Run(() => ReadOutputAsync(done.RunId));
-        var record = output?.Funds.FirstOrDefault(f => f.Isin == done.Isin);
-        row.SetOutput(record is null ? null : JsonSerializer.Serialize(record, JsonOptions.Default));
+        await OnDoneAsync(row, done);
 
         if (row == SelectedRow) ShowSelectedRow();
     }
 
-    private void ShowSelectedRow()
+    /// <summary>
+    /// Reads back the record the step stored for the done-signal's run and puts it on the row.
+    /// The read goes to the thread pool; the row is written back on the UI thread.
+    /// </summary>
+    /// <param name="row">The done fund's row.</param>
+    /// <param name="done">The step's done-signal.</param>
+    /// <param name="read">The step's read of one run's stored output; null when there is none.</param>
+    protected static async Task LoadStoredRecordAsync(
+        TRow row, IStepDoneSignal done, Func<PipelineRunId, Task<StepOutput?>> read)
+    {
+        row.NavDate = done.NavDate;
+        row.RunId = done.RunId;
+
+        var output = await Task.Run(() => read(done.RunId));
+        var record = output?.Funds.FirstOrDefault(f => f.Isin == done.Isin);
+        row.SetOutput(record is null ? null : JsonSerializer.Serialize(record, JsonOptions.Default));
+    }
+
+    /// <summary>Shows the selected row in the output panel and the error expander.</summary>
+    protected void ShowSelectedRow()
     {
         var row = SelectedRow;
         if (row is null) return;
 
-        OutputTitle = row.RunIdText;
-        OutputJson = row.OutputJson;
+        OutputTitle = PanelTitleFor(row);
+        OutputJson = PanelJsonFor(row);
         ErrorText = row.ErrorText;
     }
 

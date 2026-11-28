@@ -62,13 +62,17 @@ public sealed class Step2FundsViewModel : FundStepTabViewModel<Step2FundRowViewM
 
     protected override Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync() => Step02.ReadStatusAsync();
 
-    protected override Task<StepOutput?> ReadOutputAsync(PipelineRunId runId) => Step02.ReadOutputAsync(runId);
+    protected override Task OnDoneAsync(Step2FundRowViewModel row, IStepDoneSignal done)
+    {
+        var step02 = Step02;
+        return LoadStoredRecordAsync(row, done, runId => step02.ReadOutputAsync(runId));
+    }
 
     /// <summary>
     /// Every row with a run id through the step, one call each. A fund that can't be computed
     /// — step 1 stored nothing for its run — is logged and counted, and the rest still show.
     /// </summary>
-    protected override async Task<(IReadOnlyList<FundRecord> Funds, string Title)> ComputeDebugRunAsync()
+    protected override async Task<(string Json, string Title)> ComputeDebugRunAsync()
     {
         // Read on the UI thread, which owns the rows; only the computing goes to the pool.
         var targets = Rows
@@ -77,7 +81,7 @@ public sealed class Step2FundsViewModel : FundStepTabViewModel<Step2FundRowViewM
             .ToList();
 
         if (targets.Count == 0)
-            return (Array.Empty<FundRecord>(), "Debug run — no fund has a run id yet");
+            return ("[]", "Debug run — no fund has a run id yet");
 
         var step02 = Step02;
         var logger = Logger;
@@ -102,7 +106,8 @@ public sealed class Step2FundsViewModel : FundStepTabViewModel<Step2FundRowViewM
         });
 
         var title = $"Debug run, not stored — {funds.Count} funds — metrics calculated";
-        return (funds, failed > 0 ? $"{title} — {failed} failed, see log" : title);
+        return (JsonSerializer.Serialize(funds, JsonOptions.Default),
+            failed > 0 ? $"{title} — {failed} failed, see log" : title);
     }
 
     protected override bool IsDoneSignal(IStepDoneSignal signal) => signal is Step02DoneSignal;

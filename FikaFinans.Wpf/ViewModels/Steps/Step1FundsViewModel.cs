@@ -1,13 +1,14 @@
 using System.Reactive.Concurrency;
+using System.Text.Json;
 using System.Windows.Input;
 using DevExpress.Mvvm;
 using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Pipeline.Steps;
 using FikaFinans.Application.Storage.Bank.Entities;
-using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
 using FikaFinans.Domain.Pipeline;
+using FikaFinans.Infrastructure.Pipeline.Json;
 using NLog;
 
 namespace FikaFinans.Wpf.ViewModels.Steps;
@@ -55,14 +56,19 @@ public sealed class Step1FundsViewModel : FundStepTabViewModel<Step1FundRowViewM
 
     protected override Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync() => Step01.ReadStatusAsync();
 
-    protected override Task<StepOutput?> ReadOutputAsync(PipelineRunId runId) => Step01.ReadOutputAsync(runId);
+    protected override Task OnDoneAsync(Step1FundRowViewModel row, IStepDoneSignal done)
+    {
+        var step01 = Step01;
+        return LoadStoredRecordAsync(row, done, runId => step01.ReadOutputAsync(runId));
+    }
 
     /// <summary>Every fund in the universe through the step, in one agent call.</summary>
-    protected override async Task<(IReadOnlyList<FundRecord> Funds, string Title)> ComputeDebugRunAsync()
+    protected override async Task<(string Json, string Title)> ComputeDebugRunAsync()
     {
         var step01 = Step01;
         var output = await Task.Run(() => step01.ComputeOutputAsync());
-        return (output.Funds, $"Debug run, not stored — {output.Funds.Count} funds — week {output.IsoWeek}");
+        return (JsonSerializer.Serialize(output.Funds, JsonOptions.Default),
+            $"Debug run, not stored — {output.Funds.Count} funds — week {output.IsoWeek}");
     }
 
     protected override bool IsDoneSignal(IStepDoneSignal signal) => signal is Step01DoneSignal;
