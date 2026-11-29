@@ -252,7 +252,7 @@
                         <TextBlock Text=" 7 Thesis" FontSize="12" VerticalAlignment="Center"/>
                     </StackPanel>
                 </TabItem.Header>
-                <stepViews:StepView DataContext="{Binding Step7Tab}"/>
+                <stepViews:Step7FundsView DataContext="{Binding Step7Tab}"/>
             </TabItem>
 
             <!-- 8 · Recommend -->
