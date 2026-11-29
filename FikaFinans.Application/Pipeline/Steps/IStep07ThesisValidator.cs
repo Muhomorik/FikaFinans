@@ -1,4 +1,5 @@
 using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Pipeline;
 
@@ -69,6 +70,16 @@ public interface IStep07ThesisValidator
     /// </summary>
     /// <returns><c>null</c> when that run wrote no output.</returns>
     Task<StepOutput?> ReadOutputAsync(PipelineRunId runId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Every fund's stored progress with step 7's output, and no other step's — so a view of
+    /// step 7 reads it through the step rather than the store. A read, never a trigger.
+    /// </summary>
+    /// <returns>
+    /// One status per fund with a progress row; empty when none has run.
+    /// <see cref="IsinProgressStatus.OutputJson"/> holds <c>Step07Json</c>, the validated record.
+    /// </returns>
+    Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync(CancellationToken ct = default);
 
     /// <summary>
     /// The debug run: validates the records step 6 stored under <paramref name="runId"/> and

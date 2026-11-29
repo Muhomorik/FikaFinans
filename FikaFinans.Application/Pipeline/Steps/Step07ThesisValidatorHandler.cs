@@ -407,6 +407,10 @@ public sealed class Step07ThesisValidatorHandler : IStep07ThesisValidator
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync(CancellationToken ct = default)
+        => _progress.ListStatusAsync(StepId.ThesisValidator, ct);
+
+    /// <inheritdoc />
     public async Task<DataLoaderOutput> ComputeOutputAsync(
         PipelineRunId runId, IsoWeek isoWeek, CancellationToken ct = default)
     {
