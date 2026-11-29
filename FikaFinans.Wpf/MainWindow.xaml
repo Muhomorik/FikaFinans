@@ -265,7 +265,7 @@
                         <TextBlock Text=" 8 Recommend" FontSize="12" VerticalAlignment="Center"/>
                     </StackPanel>
                 </TabItem.Header>
-                <stepViews:StepView DataContext="{Binding Step8Tab}"/>
+                <stepViews:Step8FundsView DataContext="{Binding Step8Tab}"/>
             </TabItem>
 
             <!-- 9 · Universe -->
