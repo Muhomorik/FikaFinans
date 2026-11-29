@@ -440,6 +440,10 @@ public sealed class Step08RecommenderHandler : IStep08Recommender
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<IsinProgressStatus>> ReadStatusAsync(CancellationToken ct = default)
+        => _progress.ListStatusAsync(StepId.Recommender, ct);
+
+    /// <inheritdoc />
     public async Task<DataLoaderOutput> ComputeOutputAsync(
         PipelineRunId runId, IsoWeek isoWeek, CancellationToken ct = default)
     {
