@@ -993,7 +993,7 @@ what makes the cutover itself a small change rather than a rewrite.
 | 1 · settle what starts a run | settled on the step pages — cache-first mirror, run ids at claim. Run context for Run All still comes from the pickers |
 | 2 · extract coordinator | done, split in two — policy behind the entry points, transport in `LocalPipelineHost` |
 | 3 · unify run paths | done for the signal-driven path; Run All keeps its own runner |
-| 4 · invert the wiring | done for the step tabs. The NAV Sync tab is still blind to what its signals triggered |
+| 4 · invert the wiring | done. The step tabs and the NAV Sync tab follow `IStepEventSource`; NAV Sync shows each fund's run as a dot per step and re-reads the fund when the run ends |
 | 5 · detector fission | not started |
 
 ## Open Questions
