@@ -16,7 +16,12 @@ internal static class TaskDialog
     private enum CommonButtons
     {
         Ok = 0x0001,
+        Yes = 0x0002,
+        No = 0x0004,
     }
+
+    /// <summary>commctrl.h's IDYES — the button id the dialog returns for Yes.</summary>
+    private const int IdYes = 6;
 
     // commctrl.h: MAKEINTRESOURCEW(-1) etc — cast through ushort lands on 0xFFFF, 0xFFFD, ...
     private static readonly IntPtr WarningIcon = new(unchecked((ushort)-1));
@@ -39,9 +44,19 @@ internal static class TaskDialog
     public static void ShowInformation(Window? owner, string title, string mainInstruction, string content)
         => Show(owner, title, mainInstruction, content, InformationIcon);
 
-    private static void Show(Window? owner, string title, string mainInstruction, string content, IntPtr icon)
+    /// <summary>Asks a Yes / No question.</summary>
+    /// <returns><c>true</c> only when Yes was pressed; No and closing the dialog are <c>false</c>.</returns>
+    public static bool Confirm(Window? owner, string title, string mainInstruction, string content)
+    {
+        var button = Show(owner, title, mainInstruction, content, WarningIcon, CommonButtons.Yes | CommonButtons.No);
+        return button == IdYes;
+    }
+
+    private static int Show(Window? owner, string title, string mainInstruction, string content, IntPtr icon,
+        CommonButtons buttons = CommonButtons.Ok)
     {
         var hwnd = owner is null ? IntPtr.Zero : new WindowInteropHelper(owner).Handle;
-        TaskDialogNative(hwnd, IntPtr.Zero, title, mainInstruction, content, CommonButtons.Ok, icon, out _);
+        TaskDialogNative(hwnd, IntPtr.Zero, title, mainInstruction, content, buttons, icon, out var button);
+        return button;
     }
 }

@@ -14,5 +14,9 @@ public class ApplicationModule : Module
         builder.RegisterType<FundDetailDialogService>()
             .As<IFundDetailDialogService>()
             .SingleInstance();
+
+        builder.RegisterType<TaskDialogConfirmService>()
+            .As<IConfirmDialogService>()
+            .SingleInstance();
     }
 }
