@@ -497,6 +497,21 @@ public sealed class Step10PortfolioConstructorHandlerTests
         Assert.That(output, Is.Null);
     }
 
+    // ── ReadConfigAsync ───────────────────────────────────────────────
+
+    [Test]
+    public async Task ReadConfigAsync_Always_ReturnsWhatTheProviderGives()
+    {
+        // Arrange
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.ReadConfigAsync();
+
+        // Assert
+        Assert.That(result, Is.SameAs(_config));
+    }
+
     // ── ComputeOutputAsync ────────────────────────────────────────────
 
     [Test]

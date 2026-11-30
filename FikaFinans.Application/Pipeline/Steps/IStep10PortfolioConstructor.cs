@@ -1,3 +1,4 @@
+using FikaFinans.Application.Pipeline.Configs;
 using FikaFinans.Domain.Pipeline;
 using FikaFinans.Domain.Portfolio;
 
@@ -59,6 +60,12 @@ public interface IStep10PortfolioConstructor
     /// </summary>
     /// <returns><c>null</c> when no run is stored, or the read failed.</returns>
     Task<TradesOutput?> ReadOutputAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Reads the portfolio config for display — the buy target, caps and conviction floors
+    /// behind each stored amount, which the trades themselves do not carry.
+    /// </summary>
+    Task<PortfolioConstructorConfig> ReadConfigAsync(CancellationToken ct = default);
 
     /// <summary>
     /// The debug run: a run over what is stored now, returned and never stored — a stored

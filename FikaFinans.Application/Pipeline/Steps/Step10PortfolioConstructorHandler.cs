@@ -312,6 +312,10 @@ public sealed class Step10PortfolioConstructorHandler : IStep10PortfolioConstruc
     }
 
     /// <inheritdoc />
+    public Task<PortfolioConstructorConfig> ReadConfigAsync(CancellationToken ct = default)
+        => _configProvider.GetConfigAsync(ct);
+
+    /// <inheritdoc />
     public async Task<TradesOutput> ComputeOutputAsync(CancellationToken ct = default)
     {
         var now = _clock.GetUtcNow();
