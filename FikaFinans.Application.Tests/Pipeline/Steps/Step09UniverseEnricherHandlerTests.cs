@@ -394,6 +394,39 @@ public sealed class Step09UniverseEnricherHandlerTests
         Assert.That(output, Is.Null);
     }
 
+    // ── CheckBarrierAsync / ReadConfigAsync ───────────────────────────
+
+    [Test]
+    public async Task CheckBarrierAsync_BarrierOpen_ReturnsWhatTheBarrierFound()
+    {
+        // Arrange
+        var state = new Step09BarrierState(
+            Universe, [Universe[0]], [new Step09BarrierHold(Universe[1], NavSyncStatusKind.Processing)]);
+        _barrier
+            .Setup(x => x.CheckAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(state);
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.CheckBarrierAsync();
+
+        // Assert
+        Assert.That(result, Is.SameAs(state));
+    }
+
+    [Test]
+    public async Task ReadConfigAsync_Always_ReturnsWhatTheProviderGives()
+    {
+        // Arrange
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.ReadConfigAsync();
+
+        // Assert
+        Assert.That(result, Is.SameAs(_config));
+    }
+
     // ── ComputeOutputAsync ────────────────────────────────────────────
 
     [Test]

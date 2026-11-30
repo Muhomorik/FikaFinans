@@ -1,3 +1,4 @@
+using FikaFinans.Application.Pipeline.Configs;
 using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
 using FikaFinans.Domain.Pipeline;
@@ -57,6 +58,18 @@ public interface IStep09UniverseEnricher
     /// </summary>
     /// <returns><c>null</c> when no fund has a step 9 record.</returns>
     Task<StepOutput?> ReadOutputAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Checks the barrier for display: which funds are through step 8, which hold the pass
+    /// back, and which failed and drop out. A read, never a trigger.
+    /// </summary>
+    Task<Step09BarrierState> CheckBarrierAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Reads the conviction config for display — the weights behind each stored breakdown,
+    /// which the records themselves do not carry.
+    /// </summary>
+    Task<UniverseEnricherConfig> ReadConfigAsync(CancellationToken ct = default);
 
     /// <summary>
     /// The debug run: a pass over the barrier's universe as it stands — closed or not — and

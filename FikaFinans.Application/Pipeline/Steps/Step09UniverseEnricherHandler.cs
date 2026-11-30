@@ -314,6 +314,14 @@ public sealed class Step09UniverseEnricherHandler : IStep09UniverseEnricher
     }
 
     /// <inheritdoc />
+    public Task<Step09BarrierState> CheckBarrierAsync(CancellationToken ct = default)
+        => _barrier.CheckAsync(ct);
+
+    /// <inheritdoc />
+    public Task<UniverseEnricherConfig> ReadConfigAsync(CancellationToken ct = default)
+        => _configProvider.GetConfigAsync(ct);
+
+    /// <inheritdoc />
     public async Task<DataLoaderOutput> ComputeOutputAsync(CancellationToken ct = default)
     {
         var now = _clock.GetUtcNow();
