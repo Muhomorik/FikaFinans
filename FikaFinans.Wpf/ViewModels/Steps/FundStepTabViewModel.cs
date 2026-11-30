@@ -25,9 +25,8 @@ namespace FikaFinans.Wpf.ViewModels.Steps;
 /// live step events and done-signals then update one row each.
 /// </summary>
 /// <remarks>
-/// Deliberately not a <see cref="StepViewModel"/>: that base holds one run per step, and these
-/// steps run per fund. A step's tab supplies its reads through its handler, never the agent
-/// or the store.
+/// For steps that run per fund. Steps 9 and 10 run once over every fund and have tabs of their
+/// own. A step's tab supplies its reads through its handler, never the agent or the store.
 /// </remarks>
 /// <typeparam name="TRow">The step's row view model.</typeparam>
 public abstract class FundStepTabViewModel<TRow> : ViewModelBase, IDisposable

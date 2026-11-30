@@ -24,7 +24,6 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     private readonly CompositeDisposable _disposables = new();
     private IPipelineRunner? _runner;
     private LocalPipelineHost? _host;
-    private IReadOnlyDictionary<int, StepViewModel>? _stepsByNumber;
 
     /// <summary>
     /// Tab index of the NAV Sync tab — placed last (after Step 10) so the
@@ -34,11 +33,6 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     private const int NavSyncTabIndex = 11;
 
     private string _title = string.Empty;
-    /// <summary>
-    /// The run id the tabs are handed before any Run All — the same "no run" a tab starts with.
-    /// </summary>
-    private static readonly PipelineRunId NoRun = new(string.Empty);
-
     private IsoWeek _selectedWeek = IsoWeek.Empty;
     private Company? _selectedFamily;
     private PipelineRunId? _runId;
@@ -49,16 +43,16 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     private CancellationTokenSource _runCts = new();
 
     /// <summary>
-    /// How Run All's per-fund steps ended — tracked here because their tabs show funds, not
-    /// the universe-wide run, so they are not <see cref="StepViewModel"/>s. Keyed by step number.
+    /// How Run All's steps ended — tracked here because every tab shows funds, not the
+    /// universe-wide run. Keyed by step number.
     /// </summary>
     private readonly Dictionary<int, StepStatus> _runAllFundStepStatus = new();
 
     /// <summary>
-    /// The steps whose tabs show one row per fund, in step order. Step 9 runs once over every
-    /// fund, but its tab shows that pass per fund too.
+    /// The steps whose tabs show one row per fund, in step order — all ten. Steps 9 and 10 run
+    /// once over every fund, but their tabs show that run per fund too.
     /// </summary>
-    private static readonly StepId[] FundTabSteps = [StepId.DataLoader, StepId.MetricsCalculator, StepId.MacroAnalyst, StepId.SignalScorer, StepId.MacroAligner, StepId.CatalystTagger, StepId.ThesisValidator, StepId.Recommender, StepId.UniverseEnricher];
+    private static readonly StepId[] FundTabSteps = [StepId.DataLoader, StepId.MetricsCalculator, StepId.MacroAnalyst, StepId.SignalScorer, StepId.MacroAligner, StepId.CatalystTagger, StepId.ThesisValidator, StepId.Recommender, StepId.UniverseEnricher, StepId.PortfolioConstructor];
 
     /// <summary>Tab index of the Step 1 tab — its step number, like every step tab.</summary>
     private const int Step1TabIndex = 1;
@@ -87,6 +81,9 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     /// <summary>Tab index of the Step 9 tab — its step number, like every step tab.</summary>
     private const int Step9TabIndex = 9;
 
+    /// <summary>Tab index of the Step 10 tab — its step number, like every step tab.</summary>
+    private const int Step10TabIndex = 10;
+
     public string Title
     {
         get => _title;
@@ -96,7 +93,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     public string SelectedWeek
     {
         get => _selectedWeek.Value;
-        set { SetProperty(ref _selectedWeek, new IsoWeek(value ?? string.Empty), nameof(SelectedWeek)); PushContextToAllSteps(); }
+        set => SetProperty(ref _selectedWeek, new IsoWeek(value ?? string.Empty), nameof(SelectedWeek));
     }
 
     public string SelectedFamily
@@ -106,7 +103,6 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         {
             var company = string.IsNullOrWhiteSpace(value) ? (Company?)null : Company.From(value);
             SetProperty(ref _selectedFamily, company, nameof(SelectedFamily));
-            PushContextToAllSteps();
         }
     }
 
@@ -175,8 +171,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
                 _ = Step8Tab.OnOpenedAsync();
             else if (value == Step9TabIndex && Step9Tab is not null)
                 _ = Step9Tab.OnOpenedAsync();
-            else if (_stepsByNumber is not null && _stepsByNumber.TryGetValue(value, out var step))
-                _ = step.OnOpenedAsync();
+            else if (value == Step10TabIndex && Step10Tab is not null)
+                _ = Step10Tab.OnOpenedAsync();
         }
     }
 
@@ -194,7 +190,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     public Step7FundsViewModel? Step7Tab { get; private set; }
     public Step8FundsViewModel? Step8Tab { get; private set; }
     public Step9FundsViewModel? Step9Tab { get; private set; }
-    public Step10PortfolioConstructorViewModel? Step10Tab { get; private set; }
+    public Step10TradesViewModel? Step10Tab { get; private set; }
     public NavSyncViewModel? NavSyncTab { get; private set; }
 
     public ICommand LoadedCommand { get; }
@@ -266,7 +262,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         Step7Tab = _scope.Resolve<Step7FundsViewModel>();
         Step8Tab = _scope.Resolve<Step8FundsViewModel>();
         Step9Tab = _scope.Resolve<Step9FundsViewModel>();
-        Step10Tab = _scope.Resolve<Step10PortfolioConstructorViewModel>();
+        Step10Tab = _scope.Resolve<Step10TradesViewModel>();
         NavSyncTab = _scope.Resolve<NavSyncViewModel>();
         NavSyncTab.IsRunning = IsRunning;
 
@@ -283,18 +279,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         RaisePropertyChanged(nameof(Step10Tab));
         RaisePropertyChanged(nameof(NavSyncTab));
 
-        // Ensure step VMs have current week/family from the moment they're resolved.
-        PushContextToAllSteps();
-
-        // Cache the step-number → VM lookup once VMs are resolved, then subscribe
-        // to the orchestrator's event stream. UI scheduler ensures property
-        // changes raise on the dispatcher thread.
-        // Steps 1–9 are not here: their tabs show funds, and Run All's steps 1–9 are tracked
-        // in OnStepEvent.
-        _stepsByNumber = new Dictionary<int, StepViewModel>
-        {
-            [10] = Step10Tab!,
-        };
+        // Run All's own event stream, for the run bar and the steps 9 and 10 tabs. The UI
+        // scheduler makes property changes raise on the dispatcher thread.
         _runner = _scope.Resolve<IPipelineRunner>();
         var sub = _runner.Events.ObserveOn(_uiScheduler!).Subscribe(OnStepEvent);
         _disposables.Add(sub);
@@ -303,17 +289,6 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         // window owns only its lifetime — what triggers which step lives in the host.
         _host = _scope.Resolve<LocalPipelineHost>();
         _host.Start();
-    }
-
-    private void PushContextToAllSteps()
-    {
-        // The per-fund tabs (steps 1–9) read their week and company themselves, so they take no context.
-        var steps = new StepViewModel?[]
-        {
-            Step10Tab
-        };
-        foreach (var vm in steps.OfType<StepViewModel>())
-            vm.SetContext(SelectedFamily, SelectedWeek, _runId ?? NoRun);
     }
 
     /// <summary>
@@ -345,23 +320,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         StatusBarText = $"Run {runId} started (all funds)";
         _logger?.Info("Run started: {RunId} (all funds)", runId.Value);
 
-        var steps = new StepViewModel?[]
-        {
-            Step10Tab
-        };
         _runAllFundStepStatus.Clear();
-
-        // Push week / family / runId so each VM can resolve its output path
-        // when LoadOutputAsync is called from the event handler.
-        foreach (var vm in steps.OfType<StepViewModel>())
-        {
-            vm.SetContext(SelectedFamily, SelectedWeek, runId);
-            vm.Status = StepStatus.Pending;
-            vm.HasError = false;
-            vm.ErrorText = string.Empty;
-            vm.PerFundProcessed = 0;
-            vm.PerFundTotal = 0;
-        }
 
         bool allOk;
         try
@@ -376,14 +335,12 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
 
         IsRunning = false;
 
-        var completedSteps = steps.OfType<StepViewModel>().Count(v => v.Status == StepStatus.Ok)
-                             + _runAllFundStepStatus.Values.Count(s => s == StepStatus.Ok);
-        // The per-fund steps come first in the chain, so a failure there is the first error.
+        var completedSteps = _runAllFundStepStatus.Values.Count(s => s == StepStatus.Ok);
+        // In step order, so the first failure in the chain is the one reported.
         var errorStepNumber = FundTabSteps
-                .Where(s => _runAllFundStepStatus.GetValueOrDefault(s.Value) == StepStatus.Error)
-                .Select(s => (int?)s.Value)
-                .FirstOrDefault()
-            ?? steps.OfType<StepViewModel>().FirstOrDefault(v => v.Status == StepStatus.Error)?.StepNumber;
+            .Where(s => _runAllFundStepStatus.GetValueOrDefault(s.Value) == StepStatus.Error)
+            .Select(s => (int?)s.Value)
+            .FirstOrDefault();
 
         if (ct.IsCancellationRequested)
         {
@@ -405,80 +362,27 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Routes a <see cref="StepEvent"/> from <see cref="IPipelineRunner"/> to
-    /// the corresponding <see cref="StepViewModel"/>. Runs on the UI scheduler
-    /// per the <c>ObserveOn</c> in <see cref="OnLoaded"/>, so direct property
-    /// writes here are safe.
+    /// Follows a <see cref="StepEvent"/> from <see cref="IPipelineRunner"/> on the run bar, and
+    /// hands steps 9 and 10's ticks to their tabs. Runs on the UI scheduler per the
+    /// <c>ObserveOn</c> in <see cref="OnLoaded"/>, so direct property writes here are safe.
     /// </summary>
     private void OnStepEvent(StepEvent evt)
     {
-        // Run All's steps 1–9 are universe-wide, and their tabs show funds — so the run bar
-        // follows them here instead. Per-fund ticks reach those tabs through IStepEventSource.
-        if (FundTabSteps.Contains(evt.Step))
-        {
-            if (evt.Isin is null) ApplyRunAllFundStepEvent(evt);
+        // Per-fund ticks reach the tabs through IStepEventSource; the run bar follows the run.
+        if (!FundTabSteps.Contains(evt.Step) || evt.Isin is not null) return;
 
-            // Run All's pass reports only here, not through IStepEventSource, so its tab is
-            // handed the ticks to show the pass and reload it.
-            if (evt.Step == StepId.UniverseEnricher && evt.Isin is null)
-                Step9Tab?.ApplyRunAllPassEvent(evt);
-            return;
-        }
+        ApplyRunAllFundStepEvent(evt);
 
-        if (_stepsByNumber is null) return;
-        if (!_stepsByNumber.TryGetValue(evt.Step.Value, out var vm)) return;
-
-        // Per-fund ticks (Isin populated) drive the progress counter on the
-        // remaining per-ISIN step VM (10) without flipping the universe-wide status.
-        if (evt.Isin is not null)
-        {
-            if (evt.Kind == StepEventKind.Succeeded)
-                vm.PerFundProcessed++;
-            return;
-        }
-
-        switch (evt.Kind)
-        {
-            case StepEventKind.Started:
-                vm.Status = StepStatus.Running;
-                vm.IsRunning = true;
-                vm.HasError = false;
-                vm.ErrorText = string.Empty;
-                if (evt.Total is { } total)
-                {
-                    vm.PerFundTotal = total;
-                    vm.PerFundProcessed = 0;
-                }
-                SelectedTabIndex = vm.StepNumber;
-                RunStatusText = $"Step {vm.StepNumber}/10…";
-                break;
-
-            case StepEventKind.Succeeded:
-                vm.Status = StepStatus.Ok;
-                vm.IsRunning = false;
-                vm.LastRunText = DateTime.Now.ToString("HH:mm:ss");
-                if (evt.Duration is { } dur)
-                    vm.DurationText = $"{dur.TotalSeconds:N1} s";
-                // Fire-and-forget the output refresh; failures are logged but
-                // don't block the next step's event from being processed.
-                _ = vm.LoadOutputAsync().ContinueWith(
-                    t => _logger?.Error(t.Exception, "LoadOutputAsync failed for {Step}", evt.Step),
-                    TaskContinuationOptions.OnlyOnFaulted);
-                break;
-
-            case StepEventKind.Failed:
-                vm.Status = StepStatus.Error;
-                vm.IsRunning = false;
-                vm.HasError = true;
-                vm.ErrorText = evt.Message ?? "unknown error";
-                if (evt.Duration is { } failDur)
-                    vm.DurationText = $"{failDur.TotalSeconds:N1} s";
-                break;
-        }
+        // Run All's steps 9 and 10 report only here, not through IStepEventSource, so their
+        // tabs are handed the ticks to show the run and reload it.
+        if (evt.Step == StepId.UniverseEnricher)
+            Step9Tab?.ApplyRunAllPassEvent(evt);
+        else if (evt.Step == StepId.PortfolioConstructor)
+            Step10Tab?.ApplyRunAllEvent(evt);
     }
 
     /// <summary>
-    /// Follows Run All's universe-wide steps 1–9 on the run bar — the work a step tab's status
+    /// Follows Run All's universe-wide steps 1–10 on the run bar — the work a step tab's status
     /// does for the other steps.
     /// </summary>
     private void ApplyRunAllFundStepEvent(StepEvent evt)

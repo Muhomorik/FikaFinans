@@ -1,0 +1,549 @@
+<UserControl
+    x:Class="FikaFinans.Wpf.Views.Steps.Step10TradesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+    xmlns:controls="clr-namespace:FikaFinans.Wpf.Views.Controls"
+    xmlns:converters="clr-namespace:FikaFinans.Wpf.Views.Converters"
+    xmlns:steps="clr-namespace:FikaFinans.Wpf.ViewModels.Steps"
+    d:DataContext="{d:DesignInstance Type=steps:Step10TradesViewModel, IsDesignTimeCreatable=True}"
+    d:DesignHeight="600"
+    d:DesignWidth="1048"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <converters:FundStepStatusToBrushConverter x:Key="fundStatusBrush"/>
+        <BooleanToVisibilityConverter x:Key="boolToVisibility"/>
+
+        <!-- A line of the panel that only shows when it has something to say. -->
+        <Style x:Key="panelNote" TargetType="TextBlock" BasedOn="{StaticResource ff.SmallStyle}">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="12,0,12,4"/>
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+                <Trigger Property="Text" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- A heading inside the panel: Conviction gate, Size, Audit notes, Violations. -->
+        <Style x:Key="panelHeading" TargetType="TextBlock" BasedOn="{StaticResource ff.BodyStrongStyle}">
+            <Setter Property="Margin" Value="12,6,12,2"/>
+        </Style>
+
+        <!-- A number of the capital strip: a small caption over the value. -->
+        <Style x:Key="capCaption" TargetType="TextBlock" BasedOn="{StaticResource ff.SmallStyle}">
+            <Setter Property="Foreground" Value="{StaticResource ff.MutedBrush}"/>
+            <Setter Property="FontSize" Value="10.5"/>
+        </Style>
+
+        <!-- A trade coloured by its tone: green buys, red sells, amber trims, muted rejections. -->
+        <Style x:Key="tradeText" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tone}" Value="Buy">
+                    <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="Sell">
+                    <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="Trim">
+                    <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="Rejected">
+                    <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="None">
+                    <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                    <Setter Property="FontWeight" Value="Normal"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="16">
+
+        <!-- ── Header: title, run pill, actions ────────────────────── -->
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Column="0"
+                       Text="Step 10 · Portfolio constructor"
+                       Style="{StaticResource ff.TitleStyle}"
+                       VerticalAlignment="Center"/>
+
+            <!-- The run, once: step 10 runs over the whole portfolio. -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center"
+                        ToolTip="The last run this session saw, or what is stored">
+                <TextBlock Text="{Binding StatusPip}"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Foreground="{Binding RunStatus, Converter={StaticResource fundStatusBrush}}"/>
+                <TextBlock Text="{Binding RunText}"
+                           Style="{StaticResource ff.SmallStyle}"
+                           FontWeight="SemiBold"
+                           Margin="6,0,0,0"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{Binding RunStatus, Converter={StaticResource fundStatusBrush}}"/>
+                <TextBlock Text="{Binding ConfigVersionText}"
+                           Style="{StaticResource ff.SmallStyle}"
+                           Foreground="{StaticResource ff.MutedBrush}"
+                           Margin="12,0,0,0"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <Button Grid.Column="2"
+                    Command="{Binding RefreshCommand}"
+                    Style="{StaticResource ff.ButtonStyle}"
+                    Padding="12,4"
+                    ToolTip="Re-read the funds, the stored run and the config">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE72C;" FontFamily="Segoe Fluent Icons" FontSize="12" VerticalAlignment="Center"/>
+                    <TextBlock Text=" Refresh" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+
+            <Button Grid.Column="4"
+                    Command="{Binding EditConfigCommand}"
+                    Style="{StaticResource ff.ButtonFlatStyle}"
+                    Padding="12,4"
+                    Content="Edit config…"
+                    ToolTip="Open config-10-portfolio.json. The next run reads it."/>
+
+            <Button Grid.Column="6"
+                    Command="{Binding SendToBankCommand}"
+                    Style="{StaticResource ff.ButtonStyle}"
+                    Padding="12,4"
+                    ToolTip="{Binding SendToolTip}"
+                    ToolTipService.ShowOnDisabled="True">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE8AB;" FontFamily="Segoe Fluent Icons" FontSize="14" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding SendText, StringFormat=' {0}'}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+
+            <Button Grid.Column="8"
+                    Command="{Binding RunStepCommand}"
+                    Style="{StaticResource ff.ButtonAccentStyle}"
+                    Padding="16,4"
+                    ToolTip="Run step 10 over the step 9 records and holdings as they are now — shown, never stored, never sent. Free: no LLM.">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons" FontSize="14" VerticalAlignment="Center"/>
+                    <TextBlock Text=" Run step" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- ── Violations / log (collapsible, bottom) ──────────────── -->
+        <Border DockPanel.Dock="Bottom"
+                Margin="0,8,0,0"
+                Style="{StaticResource ff.PanelControlStyle}"
+                Padding="8">
+            <Expander Header="Violations / log"
+                      ToolTip="The run's constraint violations, a failed run's message, or what Send to bank reported">
+                <TextBox Text="{Binding WarningsText, Mode=OneWay}"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         MaxHeight="100"
+                         VerticalScrollBarVisibility="Auto"
+                         FontSize="11"
+                         FontFamily="Consolas"
+                         BorderThickness="0"
+                         Background="Transparent"/>
+            </Expander>
+        </Border>
+
+        <!-- ── Capital, filters and grid | Trade viewer ────────────── -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" MinWidth="360"/>
+                <ColumnDefinition Width="6"/>
+                <ColumnDefinition Width="2*" MinWidth="260"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: debug banner, capital strip, filters, grid -->
+            <Border Grid.Column="0" Style="{StaticResource ff.PanelStyle}" Padding="0">
+                <DockPanel>
+                    <!-- While a debug run shows: not the stored run, and not sendable. -->
+                    <Border DockPanel.Dock="Top"
+                            Background="{StaticResource ff.WatchBrush}"
+                            Padding="12,6"
+                            Visibility="{Binding IsDebugRun, Converter={StaticResource boolToVisibility}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right"
+                                    Content="Back to stored"
+                                    Command="{Binding BackToStoredCommand}"
+                                    Style="{StaticResource ff.ButtonStyle}"
+                                    Padding="10,2"/>
+                            <TextBlock Text="{Binding DebugBannerText}"
+                                       Foreground="White"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Capital strip: the run's capital_summary, and the portfolio split as a bar. -->
+                    <StackPanel DockPanel.Dock="Top" Margin="12,10,12,6"
+                                Visibility="{Binding HasCapital, Converter={StaticResource boolToVisibility}}">
+                        <WrapPanel>
+                            <StackPanel Margin="0,0,22,4">
+                                <TextBlock Text="PORTFOLIO" Style="{StaticResource capCaption}"/>
+                                <TextBlock Text="{Binding PortfolioText}" Style="{StaticResource ff.BodyStyle}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,22,4">
+                                <TextBlock Text="CASH" Style="{StaticResource capCaption}"/>
+                                <TextBlock Text="{Binding CashText}" Style="{StaticResource ff.BodyStyle}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,22,4">
+                                <TextBlock Text="SELL PROCEEDS" Style="{StaticResource capCaption}"/>
+                                <TextBlock Text="{Binding SellProceedsText}" Style="{StaticResource ff.BodyStyle}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,22,4" ToolTip="Cash + sell proceeds − the cash floor">
+                                <TextBlock Text="DEPLOYABLE" Style="{StaticResource capCaption}"/>
+                                <TextBlock Text="{Binding DeployableText}" Style="{StaticResource ff.BodyStyle}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,22,4">
+                                <TextBlock Text="BUYING" Style="{StaticResource capCaption}"/>
+                                <TextBlock Text="{Binding BuyingText}" Style="{StaticResource ff.BodyStrongStyle}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,22,4">
+                                <TextBlock Text="CASH LEFT" Style="{StaticResource capCaption}"/>
+                                <TextBlock Text="{Binding CashLeftText}" Style="{StaticResource ff.BodyStyle}"/>
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <!-- One bar, the portfolio's width: invested, buying, free cash, the floor. -->
+                        <Border Height="12" CornerRadius="4" ClipToBounds="True" Margin="0,4,0,4"
+                                Background="{DynamicResource MahApps.Brushes.Gray9}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{Binding InvestedShare}"/>
+                                    <ColumnDefinition Width="{Binding BuyingShare}"/>
+                                    <ColumnDefinition Width="{Binding FreeCashShare}"/>
+                                    <ColumnDefinition Width="{Binding FloorShare}"/>
+                                </Grid.ColumnDefinitions>
+                                <Rectangle Grid.Column="0" Fill="{StaticResource ff.MutedBrush}" ToolTip="{Binding InvestedLegend}"/>
+                                <Rectangle Grid.Column="1" Fill="{StaticResource ff.InfoBrush}" ToolTip="{Binding BuyingLegend}"/>
+                                <Rectangle Grid.Column="2" Fill="{StaticResource ff.SuccessBrush}" ToolTip="{Binding FreeCashLegend}"/>
+                                <Rectangle Grid.Column="3" Fill="{StaticResource ff.WatchBrush}" ToolTip="{Binding FloorLegend}"/>
+                            </Grid>
+                        </Border>
+
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding CashPolicyText}" Style="{StaticResource ff.SmallStyle}"
+                                       Foreground="{StaticResource ff.MutedBrush}"/>
+                            <WrapPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                                    <Rectangle Width="10" Height="10" Fill="{StaticResource ff.MutedBrush}" Margin="0,0,5,0"/>
+                                    <TextBlock Text="{Binding InvestedLegend}" Style="{StaticResource ff.SmallStyle}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                                    <Rectangle Width="10" Height="10" Fill="{StaticResource ff.InfoBrush}" Margin="0,0,5,0"/>
+                                    <TextBlock Text="{Binding BuyingLegend}" Style="{StaticResource ff.SmallStyle}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                                    <Rectangle Width="10" Height="10" Fill="{StaticResource ff.SuccessBrush}" Margin="0,0,5,0"/>
+                                    <TextBlock Text="{Binding FreeCashLegend}" Style="{StaticResource ff.SmallStyle}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                                    <Rectangle Width="10" Height="10" Fill="{StaticResource ff.WatchBrush}" Margin="0,0,5,0"/>
+                                    <TextBlock Text="{Binding FloorLegend}" Style="{StaticResource ff.SmallStyle}"/>
+                                </StackPanel>
+                            </WrapPanel>
+                        </DockPanel>
+                    </StackPanel>
+
+                    <!-- Filters, search, spinner and summary. -->
+                    <Grid DockPanel.Dock="Top" Margin="12,6,12,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal">
+                            <RadioButton Content="{Binding AllCountText}" GroupName="Step10KindFilter" IsChecked="True" FontSize="11"
+                                         VerticalAlignment="Center"
+                                         Command="{Binding SetKindFilterCommand}"
+                                         CommandParameter="{x:Null}"/>
+                            <RadioButton Content="{Binding SendCountText}" GroupName="Step10KindFilter" FontSize="11" Margin="8,0,0,0"
+                                         VerticalAlignment="Center"
+                                         ToolTip="Orders the bank gets: buys, top-ups, sells, partial sells and trims"
+                                         Command="{Binding SetKindFilterCommand}"
+                                         CommandParameter="{x:Static steps:Step10RowKind.Send}"/>
+                            <RadioButton Content="{Binding RejectedCountText}" GroupName="Step10KindFilter" FontSize="11" Margin="8,0,0,0"
+                                         VerticalAlignment="Center"
+                                         ToolTip="Recommendations a guard turned down"
+                                         Command="{Binding SetKindFilterCommand}"
+                                         CommandParameter="{x:Static steps:Step10RowKind.Rejected}"/>
+                            <RadioButton Content="{Binding NoOrderCountText}" GroupName="Step10KindFilter" FontSize="11" Margin="8,0,0,0"
+                                         VerticalAlignment="Center"
+                                         ToolTip="Hold, nothing to do, or not in this run"
+                                         Command="{Binding SetKindFilterCommand}"
+                                         CommandParameter="{x:Static steps:Step10RowKind.NoOrder}"/>
+                            <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                     mah:TextBoxHelper.Watermark="Search ISIN or name…"
+                                     mah:TextBoxHelper.ClearTextButton="True"
+                                     Width="180"
+                                     Margin="16,0,0,0"
+                                     VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <!-- Spins while the tab loads, a debug run works or a send is under way. -->
+                            <mah:ProgressRing Width="14" Height="14" MinWidth="14" MinHeight="14"
+                                              Margin="0,0,6,0" VerticalAlignment="Center"
+                                              IsActive="{Binding IsBusy}"
+                                              Visibility="{Binding IsBusy, Converter={StaticResource boolToVisibility}}"/>
+                            <TextBlock Text="{Binding SummaryText}" Style="{StaticResource ff.SmallStyle}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <DataGrid ItemsSource="{Binding RowsView}"
+                              SelectedItem="{Binding SelectedRow}"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="True"
+                              SelectionMode="Single"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              BorderThickness="0"
+                              FontSize="12">
+                        <DataGrid.Columns>
+                            <!-- ↗ to send, = held, ✕ rejected, · no order. -->
+                            <DataGridTemplateColumn Width="28" SortMemberPath="SortGroup">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding KindPip}"
+                                                   ToolTip="{Binding KindToolTip}"
+                                                   FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{StaticResource ff.MutedBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Send">
+                                                            <Setter Property="Foreground" Value="{StaticResource ff.SuccessBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Rejected">
+                                                            <Setter Property="Foreground" Value="{StaticResource ff.ErrorBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="ISIN" Binding="{Binding Isin}" Width="SizeToCells"/>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="150">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="ToolTip" Value="{Binding Category}"/>
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Trade" Binding="{Binding TradeText}" Width="Auto"
+                                                SortMemberPath="TradeOrder"
+                                                ElementStyle="{StaticResource tradeText}"/>
+                            <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="Auto" SortMemberPath="Amount">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="HorizontalAlignment" Value="Right"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <!-- Why in words; the codes the run wrote in the tooltip. -->
+                            <DataGridTextColumn Header="Why" Binding="{Binding ReasonText}" Width="1.4*" MinWidth="180">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource ff.SmallStyle}">
+                                        <Setter Property="ToolTip" Value="{Binding ReasonToolTip}"/>
+                                        <Setter Property="ToolTipService.ShowDuration" Value="60000"/>
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+
+                            <!-- Step 9's recommendation, as on steps 8 and 9; an exit on a fund we don't hold is muted. -->
+                            <DataGridTextColumn Header="Step 9" Binding="{Binding RecommendationText}" Width="Auto">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="ToolTip" Value="{Binding RecommendationToolTip}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Recommendation}" Value="Maintain">
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsEntry}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsHeldExit}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsUnheldExit}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+
+                            <DataGridTemplateColumn Header="Conviction" Width="Auto" SortMemberPath="ConvictionSort">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal"
+                                                    HorizontalAlignment="Right"
+                                                    ToolTip="{Binding ConvictionToolTip}">
+                                            <ProgressBar Width="44" Height="6" Minimum="0" Maximum="100"
+                                                         Value="{Binding ConvictionPercent, Mode=OneWay}"
+                                                         VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding ConvictionText}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Pair" Binding="{Binding PairId}" Width="Auto"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Column="1" Style="{StaticResource ff.SplitterStyle}"/>
+
+            <!-- Right: the selected fund's trade — headline, why, gate, size, notes, violations, then the tree -->
+            <Border Grid.Column="2" Style="{StaticResource ff.PanelStyle}" Padding="0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,8,12,0">
+                        <TextBlock Text="Trade"
+                                   Style="{StaticResource ff.SubheaderStyle}"
+                                   VerticalAlignment="Center"/>
+                        <RadioButton x:Name="TreeToggle"
+                                     Content="Tree"
+                                     GroupName="Step10OutputMode"
+                                     IsChecked="True"
+                                     Margin="12,0,0,0"
+                                     VerticalAlignment="Center"
+                                     FontSize="11"/>
+                        <RadioButton x:Name="RawToggle"
+                                     Content="Raw JSON"
+                                     GroupName="Step10OutputMode"
+                                     Margin="8,0,0,0"
+                                     VerticalAlignment="Center"
+                                     FontSize="11"/>
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="{Binding OutputTitle}"
+                               Style="{StaticResource ff.SmallStyle}"
+                               FontFamily="Consolas"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding OutputTitle}"
+                               Margin="12,4,12,4"/>
+
+                    <!-- Only with a fund selected. -->
+                    <StackPanel DockPanel.Dock="Top" DataContext="{Binding SelectedRow}">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <Trigger Property="DataContext" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <WrapPanel Margin="12,2,12,4">
+                            <TextBlock Text="{Binding HeadlineText}" Style="{StaticResource tradeText}" FontSize="14" Margin="0,0,14,0"/>
+                            <TextBlock Text="{Binding RecommendationText, StringFormat='from {0}'}" Style="{StaticResource ff.SmallStyle}"
+                                       VerticalAlignment="Center" Margin="0,0,14,0"/>
+                            <TextBlock Text="{Binding ConvictionText, StringFormat='conviction {0}'}" Style="{StaticResource ff.SmallStyle}"
+                                       Foreground="{StaticResource ff.MutedBrush}" VerticalAlignment="Center"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding WhyText}" Style="{StaticResource panelNote}" FontWeight="SemiBold"/>
+
+                        <TextBlock Text="Conviction gate" Style="{StaticResource panelHeading}"/>
+                        <!-- Green passed, red failed, plain when no gate applies. -->
+                        <TextBlock Text="{Binding GateText}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource panelNote}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsGatePassed}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsGatePassed}" Value="False">
+                                            <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <TextBlock Text="Size" Style="{StaticResource panelHeading}"/>
+                        <ItemsControl ItemsSource="{Binding Sizing}" Margin="12,0,12,0" Grid.IsSharedSizeScope="True">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type steps:Step10SizingLine}">
+                                    <Grid Margin="0,1">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="sizeStep"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="sizeResult"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Step}" Style="{StaticResource ff.SmallStyle}" Margin="0,0,10,0"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding How}" Style="{StaticResource ff.SmallStyle}"
+                                                   Foreground="{StaticResource ff.MutedBrush}" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding ResultText}" Style="{StaticResource ff.SmallStyle}"
+                                                   FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding SizingNote}" Style="{StaticResource panelNote}"/>
+
+                        <TextBlock Text="Audit notes" Style="{StaticResource panelHeading}"/>
+                        <TextBlock Text="{Binding AuditNotesText}" Style="{StaticResource panelNote}"/>
+
+                        <TextBlock Text="Violations" Style="{StaticResource panelHeading}"/>
+                        <TextBlock Text="{Binding ViolationsText}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource panelNote}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasViolations}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource ff.ErrorBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+
+                    <!-- Both views share the same cell; only one is visible at a time -->
+                    <Grid Margin="0,4,0,0">
+                        <controls:JsonTreeView JsonText="{Binding OutputJson, Mode=OneWay}"
+                                               Visibility="{Binding IsChecked, ElementName=TreeToggle, Converter={StaticResource boolToVisibility}}"/>
+                        <controls:JsonRawView JsonText="{Binding OutputJson, Mode=OneWay}"
+                                              Visibility="{Binding IsChecked, ElementName=RawToggle, Converter={StaticResource boolToVisibility}}"/>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

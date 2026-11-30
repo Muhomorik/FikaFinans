@@ -5,6 +5,7 @@ using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Text.Json;
+using System.Windows;
 using System.Windows.Data;
 using System.Windows.Input;
 using DevExpress.Mvvm;
@@ -217,11 +218,11 @@ public sealed class Step10TradesViewModel : ViewModelBase, IDisposable
     public string BuyingText => CapitalKr(c => c.TotalBuyAmountKr);
     public string CashLeftText => CapitalKr(c => c.CashRemainingKr);
 
-    /// <summary>The bar's four parts, as star widths: invested, buying, free cash, the floor.</summary>
-    public double InvestedShare => Share(c => c.ActivePositionsValueKr + c.FrozenPositionsValueKr);
-    public double BuyingShare => Share(c => c.TotalBuyAmountKr);
-    public double FreeCashShare => Share(c => Math.Max(0m, c.CashRemainingKr - c.CashFloorKr));
-    public double FloorShare => Share(c => Math.Min(c.CashFloorKr, Math.Max(0m, c.CashRemainingKr)));
+    /// <summary>The bar's four parts, as star widths of its grid: invested, buying, free cash, the floor.</summary>
+    public GridLength InvestedShare => Share(c => c.ActivePositionsValueKr + c.FrozenPositionsValueKr);
+    public GridLength BuyingShare => Share(c => c.TotalBuyAmountKr);
+    public GridLength FreeCashShare => Share(c => Math.Max(0m, c.CashRemainingKr - c.CashFloorKr));
+    public GridLength FloorShare => Share(c => Math.Min(c.CashFloorKr, Math.Max(0m, c.CashRemainingKr)));
 
     public string InvestedLegend => $"Invested {CapitalKr(c => c.ActivePositionsValueKr + c.FrozenPositionsValueKr)}";
     public string BuyingLegend => $"Buying {BuyingText}";
@@ -720,8 +721,8 @@ public sealed class Step10TradesViewModel : ViewModelBase, IDisposable
     private string CapitalKr(Func<CapitalSummary, decimal> pick)
         => _shown is { } run ? Step10TradeRowViewModel.Kr(pick(run.CapitalSummary)) : string.Empty;
 
-    private double Share(Func<CapitalSummary, decimal> pick)
-        => _shown is { } run ? (double)Math.Max(0m, pick(run.CapitalSummary)) : 0;
+    private GridLength Share(Func<CapitalSummary, decimal> pick)
+        => new(_shown is { } run ? (double)Math.Max(0m, pick(run.CapitalSummary)) : 0, GridUnitType.Star);
 
     /// <summary>Set by the runtime constructor; only called once there is a logger.</summary>
     private IStep01DataLoader Step01 => _step01 ?? throw new InvalidOperationException("No handler under the designer.");
