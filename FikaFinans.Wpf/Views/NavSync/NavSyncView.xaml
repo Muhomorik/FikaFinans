@@ -58,7 +58,7 @@
                             <TextBlock Text=" Refresh" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Command="{Binding CheckAndRunCommand}"
+                    <Button Command="{Binding RaiseCommand}"
                             Style="{StaticResource ff.ButtonAccentStyle}"
                             Padding="16,4"
                             Margin="8,0,0,0">

@@ -1,35 +1,124 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Reactive.Concurrency;
+using System.Reactive.Disposables;
+using System.Reactive.Linq;
+using System.Windows.Data;
 using System.Windows.Input;
 using DevExpress.Mvvm;
+using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Domain.Identifiers;
 using NLog;
 
 namespace FikaFinans.Wpf.ViewModels;
 
+/// <summary>The tone of the NAV Sync header pill: what the last Raise or row ▶ started.</summary>
+public enum NavSyncPillTone
+{
+    None,
+    Running,
+    Ok,
+    Failed,
+}
+
 /// <summary>
-/// View model for the NAV Sync tab — the local stand-in for the Azure Queue
-/// Storage front door. Shows the company-filtered fund universe with each fund's
-/// latest YR NAV date vs its <c>IsinProgressEntity</c> anchor (colour-coded by
-/// <see cref="NavSyncStatusKind"/>), and lets the user raise NAV-change signals.
+/// One universe-wide step in the strip over the grid: a tick with no ISIN. Run All sends
+/// steps 1 and 3 that way; steps 9 and 10 always run once over every fund.
+/// </summary>
+public sealed class NavSyncUniverseStepViewModel : ViewModelBase
+{
+    private NavSyncStepState _state;
+    private string _text;
+    private string _toolTip;
+
+    public NavSyncUniverseStepViewModel(StepId step)
+    {
+        Step = step;
+        _text = $"Step {step.Value} —";
+        _toolTip = $"Step {step.Value} · {NavSyncFundRowViewModel.StepName(step)} · not run this session";
+    }
+
+    public StepId Step { get; }
+
+    public NavSyncStepState State
+    {
+        get => _state;
+        private set => SetProperty(ref _state, value, nameof(State));
+    }
+
+    /// <summary>"Step 9 ✓ 08:04", "Step 9 ⟳" or "Step 9 ✕".</summary>
+    public string Text
+    {
+        get => _text;
+        private set => SetProperty(ref _text, value, nameof(Text));
+    }
+
+    public string ToolTip
+    {
+        get => _toolTip;
+        private set => SetProperty(ref _toolTip, value, nameof(ToolTip));
+    }
+
+    internal void Apply(StepEvent tick, DateTimeOffset now)
+    {
+        var name = $"Step {Step.Value} · {NavSyncFundRowViewModel.StepName(Step)}";
+        (State, Text, ToolTip) = tick.Kind switch
+        {
+            StepEventKind.Started => (NavSyncStepState.Running, $"Step {Step.Value} ⟳", $"{name} · running since {now:HH:mm}"),
+            StepEventKind.Succeeded => (NavSyncStepState.Ok, $"Step {Step.Value} ✓ {now:HH:mm}", $"{name} · done {now:yyyy-MM-dd HH:mm}"),
+            _ => (NavSyncStepState.Failed, $"Step {Step.Value} ✕ {now:HH:mm}", $"{name} · failed: {tick.Message}"),
+        };
+    }
+}
+
+/// <summary>
+/// View model for the NAV Sync tab — the local stand-in for the Azure queue front door.
+/// One row per fund with its YieldRaccoon NAV date against the date the pipeline last
+/// finished it, then the run its signal started, step by step.
 /// </summary>
 /// <remarks>
-/// The <see cref="CheckAndRunCommand"/> only <em>publishes</em> signals through
-/// the detector; the local pipeline host's Rx subscription is what actually
-/// hands each fund to the front door — exactly how the Azure queue trigger will
-/// fire the Function. Grid loads on first tab open (driven by the parent) and
-/// thereafter only via <see cref="RefreshCommand"/>.
+/// <para><see cref="RaiseCommand"/> only <em>publishes</em> signals through the detector; the
+/// local pipeline host's subscription hands each fund to step 1, as the queue trigger will.
+/// The tab follows <see cref="IStepEventSource"/> to see what that started: ticks with an
+/// ISIN move that row's dots, ticks without one go to <see cref="UniverseSteps"/>.</para>
+/// <para>When a fund's run ends (step 8 succeeded, or any step failed) the tab re-reads that
+/// one fund through <see cref="INavChangeDetector.DescribeAsync(Isin, CancellationToken)"/>,
+/// so a committed anchor turns the row Up to date without a Refresh.</para>
+/// <para>The grid loads on first tab open (driven by the parent), on Refresh, and one row at
+/// a time as runs end.</para>
 /// </remarks>
-public sealed class NavSyncViewModel : ViewModelBase
+public sealed class NavSyncViewModel : ViewModelBase, IDisposable
 {
+    private const int MaxLogLines = 200;
+
     private readonly ILogger? _logger;
+    private readonly IScheduler? _uiScheduler;
     private readonly INavChangeDetector? _detector;
     private readonly NavSyncOptions? _options;
     private readonly INavSignalPublisher? _publisher;
+    private readonly CompositeDisposable _disposables = new();
+    private readonly Dictionary<string, NavSyncFundRowViewModel> _byIsin = new(StringComparer.OrdinalIgnoreCase);
+
+    // The funds the last Raise or row ▶ sent, still waiting for their run to end.
+    private readonly HashSet<string> _pending = new(StringComparer.OrdinalIgnoreCase);
+    private string _pillPrefix = string.Empty;
+    private int _sent;
+    private int _done;
+    private int _failed;
 
     private string _companyLabel = "All companies";
     private string _yrDbStatusText = "not set";
     private string _summaryText = "Not loaded yet — press Refresh.";
+    private string _readAtText = "—";
+    private string? _sourceProblemText;
+    private bool _sourceProblemIsError;
+    private string _pillText = "Nothing raised this session";
+    private NavSyncPillTone _pillTone;
+    private string _raiseText = "▶ Raise signals";
+    private NavSyncRowGroup? _groupFilter;
+    private string _searchText = string.Empty;
+    private NavSyncFundRowViewModel? _selectedRow;
     private bool _isBusy;
     private bool _isRunning;
     private bool _hasLoaded;
@@ -41,21 +130,78 @@ public sealed class NavSyncViewModel : ViewModelBase
         set => SetProperty(ref _companyLabel, value, nameof(CompanyLabel));
     }
 
-    /// <summary>Human-readable YR-DB-configured indicator ("configured" / "not set").</summary>
+    /// <summary>"configured" or "not set", for the YieldRaccoon DB path.</summary>
     public string YrDbStatusText
     {
         get => _yrDbStatusText;
         set => SetProperty(ref _yrDbStatusText, value, nameof(YrDbStatusText));
     }
 
-    /// <summary>"N of M funds have new NAV data" summary above the grid.</summary>
+    /// <summary>"3 of 16 funds have new NAV", or "All 16 funds are up to date".</summary>
     public string SummaryText
     {
         get => _summaryText;
         set => SetProperty(ref _summaryText, value, nameof(SummaryText));
     }
 
-    /// <summary>True while a refresh / publish is in flight (disables the buttons).</summary>
+    /// <summary>When the grid was last read in full, "2026-11-30 08:04".</summary>
+    public string ReadAtText
+    {
+        get => _readAtText;
+        private set => SetProperty(ref _readAtText, value, nameof(ReadAtText));
+    }
+
+    /// <summary>
+    /// Why the grid is empty or stale: no DB path, a company filter that matches nothing,
+    /// or a failed refresh. Null when the source is fine.
+    /// </summary>
+    public string? SourceProblemText
+    {
+        get => _sourceProblemText;
+        private set
+        {
+            SetProperty(ref _sourceProblemText, value, nameof(SourceProblemText));
+            RaisePropertyChanged(nameof(HasSourceProblem));
+        }
+    }
+
+    public bool HasSourceProblem => SourceProblemText is not null;
+
+    /// <summary>True for a failure (red), false for a hint such as a filter that matches nothing.</summary>
+    public bool SourceProblemIsError
+    {
+        get => _sourceProblemIsError;
+        private set => SetProperty(ref _sourceProblemIsError, value, nameof(SourceProblemIsError));
+    }
+
+    /// <summary>"Raised · 08:06 · 3 sent · 1 done": what the last Raise or row ▶ started.</summary>
+    public string PillText
+    {
+        get => _pillText;
+        private set => SetProperty(ref _pillText, value, nameof(PillText));
+    }
+
+    public NavSyncPillTone PillTone
+    {
+        get => _pillTone;
+        private set => SetProperty(ref _pillTone, value, nameof(PillTone));
+    }
+
+    /// <summary>"▶ Raise 3 signals" from the last read, or "▶ Nothing to raise".</summary>
+    public string RaiseText
+    {
+        get => _raiseText;
+        private set => SetProperty(ref _raiseText, value, nameof(RaiseText));
+    }
+
+    public string RaiseToolTip =>
+        "Re-checks, then raises a signal for every New or Changed fund. Each signal runs steps 1–8 for "
+        + "that fund; steps 3, 5, 6 and 7 can call an LLM. The number sent can differ from the button's.";
+
+    public string SendSignalToolTip =>
+        "Skips the date check. Runs steps 1–8 for this fund; steps 3, 5, 6 and 7 can call an LLM.";
+
+    /// <summary>True while a refresh or a raise is in flight.</summary>
     public bool IsBusy
     {
         get => _isBusy;
@@ -63,8 +209,8 @@ public sealed class NavSyncViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Mirrors the parent's pipeline-running state so the run button is disabled
-    /// while a scoped run is already underway. Set by <c>MainWindowViewModel</c>.
+    /// Mirrors the parent's Run All state, so neither Raise nor a row ▶ starts a run while
+    /// one is going. Set by <c>MainWindowViewModel</c>.
     /// </summary>
     public bool IsRunning
     {
@@ -79,42 +225,104 @@ public sealed class NavSyncViewModel : ViewModelBase
         private set => SetProperty(ref _hasLoaded, value, nameof(HasLoaded));
     }
 
-    /// <summary>The company-filtered status rows shown in the grid.</summary>
-    public ObservableCollection<NavSyncStatusRowViewModel> Rows { get; } = new();
+    /// <summary>One row per candidate fund.</summary>
+    public ObservableCollection<NavSyncFundRowViewModel> Rows { get; } = new();
 
-    /// <summary>Recompute the grid only (no run).</summary>
+    /// <summary><see cref="Rows"/> filtered by <see cref="GroupFilter"/> and <see cref="SearchText"/>, New and Changed first.</summary>
+    public ICollectionView RowsView { get; }
+
+    /// <summary>Steps 1, 3, 9 and 10 when they run once for every fund.</summary>
+    public IReadOnlyList<NavSyncUniverseStepViewModel> UniverseSteps { get; } =
+        new[] { 1, 3, 9, 10 }.Select(n => new NavSyncUniverseStepViewModel(StepId.From(n))).ToList();
+
+    /// <summary>The filter pill that's on; null shows every fund.</summary>
+    public NavSyncRowGroup? GroupFilter
+    {
+        get => _groupFilter;
+        set
+        {
+            SetProperty(ref _groupFilter, value, nameof(GroupFilter));
+            RowsView.Refresh();
+        }
+    }
+
+    /// <summary>Matches ISIN or name, ignoring case.</summary>
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            SetProperty(ref _searchText, value, nameof(SearchText));
+            RowsView.Refresh();
+        }
+    }
+
+    public string AllCountText => $"All {Rows.Count}";
+    public string WillRaiseCountText => $"Will raise {Count(NavSyncRowGroup.WillRaise)}";
+    public string InRunCountText => $"In a run {Count(NavSyncRowGroup.InRun)}";
+    public string UpToDateCountText => $"Up to date {Count(NavSyncRowGroup.UpToDate)}";
+
+    /// <summary>The fund the panel shows.</summary>
+    public NavSyncFundRowViewModel? SelectedRow
+    {
+        get => _selectedRow;
+        set => SetProperty(ref _selectedRow, value, nameof(SelectedRow));
+    }
+
+    /// <summary>Newest first: refreshes, raises, and how each run ended.</summary>
+    public ObservableCollection<string> LogLines { get; } = new();
+
+    /// <summary>Re-reads YieldRaccoon and the progress table. Raises nothing.</summary>
     public ICommand RefreshCommand { get; }
 
-    /// <summary>Raise NAV-change signals → parent auto-triggers the scoped run.</summary>
-    public ICommand CheckAndRunCommand { get; }
+    /// <summary>Re-checks and raises a signal for every New or Changed fund.</summary>
+    public ICommand RaiseCommand { get; }
 
     /// <summary>
-    /// Debug: publish a single signal for one row's fund, <em>bypassing dedup</em>
-    /// — forces that fund through the scoped run even when it's "Up to date".
+    /// Debug: publishes one signal for the row's fund, <em>skipping the date check</em> —
+    /// forces the fund through steps 1–8 even when it's Up to date. Goes through the real bus.
     /// </summary>
     public ICommand SendSignalCommand { get; }
 
+    /// <summary>Sets <see cref="GroupFilter"/>; the parameter null shows every fund.</summary>
+    public ICommand SetGroupFilterCommand { get; }
+
     /// <summary>Runtime constructor (DI).</summary>
     public NavSyncViewModel(
-        ILogger logger, INavChangeDetector detector, NavSyncOptions options, INavSignalPublisher publisher) : this()
+        ILogger logger,
+        IScheduler uiScheduler,
+        INavChangeDetector detector,
+        NavSyncOptions options,
+        INavSignalPublisher publisher,
+        IStepEventSource stepEvents) : this()
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _uiScheduler = uiScheduler ?? throw new ArgumentNullException(nameof(uiScheduler));
         _detector = detector ?? throw new ArgumentNullException(nameof(detector));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
+        ArgumentNullException.ThrowIfNull(stepEvents);
 
-        CompanyLabel = string.IsNullOrWhiteSpace(_options.CompanyFilter)
-            ? "All companies"
-            : _options.CompanyFilter;
-        YrDbStatusText = string.IsNullOrWhiteSpace(_options.YieldRaccoonDbPath) ? "not set" : "configured";
+        ShowSource();
+
+        // Every step's ticks: with an ISIN they move that fund's row, without one the strip.
+        _disposables.Add(stepEvents.Events
+            .ObserveOn(uiScheduler)
+            .Subscribe(ApplyStepEvent, ex => _logger.Error(ex, "NAV Sync: step event stream failed")));
     }
 
     /// <summary>Designer constructor.</summary>
     public NavSyncViewModel()
     {
+        RowsView = CollectionViewSource.GetDefaultView(Rows);
+        RowsView.Filter = Matches;
+        RowsView.SortDescriptions.Add(new SortDescription(nameof(NavSyncFundRowViewModel.SortGroup), ListSortDirection.Ascending));
+        RowsView.SortDescriptions.Add(new SortDescription(nameof(NavSyncFundRowViewModel.Name), ListSortDirection.Ascending));
+
         RefreshCommand = new AsyncCommand(OnRefreshAsync, () => !IsBusy);
-        CheckAndRunCommand = new AsyncCommand(OnCheckAndRunAsync, () => !IsBusy && !IsRunning);
-        SendSignalCommand = new AsyncCommand<NavSyncStatusRowViewModel>(OnSendSignalAsync, _ => !IsRunning);
+        RaiseCommand = new AsyncCommand(OnRaiseAsync, () => !IsBusy && !IsRunning && Count(NavSyncRowGroup.WillRaise) > 0);
+        SendSignalCommand = new AsyncCommand<NavSyncFundRowViewModel>(OnSendSignalAsync, r => r is { IsInRun: false } && !IsRunning);
+        SetGroupFilterCommand = new DelegateCommand<NavSyncRowGroup?>(g => GroupFilter = g);
     }
 
     protected override void OnInitializeInDesignMode()
@@ -122,15 +330,41 @@ public sealed class NavSyncViewModel : ViewModelBase
         base.OnInitializeInDesignMode();
         CompanyLabel = "Schroder";
         YrDbStatusText = "configured";
-        SummaryText = "2 of 3 funds have new NAV data";
-        var sample = new DateTimeOffset(2026, 6, 5, 0, 0, 0, TimeSpan.Zero);
-        Rows.Add(new NavSyncStatusRowViewModel("LU0000000123", "Schroder ISF Global Eq", "Schroder",
-            "2026-06-05", "2026-06-01", "Changed", NavSyncStatusKind.Changed, sample));
-        Rows.Add(new NavSyncStatusRowViewModel("LU0000000456", "Schroder Asian Growth", "Schroder",
-            "2026-06-05", "—", "New", NavSyncStatusKind.New, sample));
-        Rows.Add(new NavSyncStatusRowViewModel("LU0000000789", "Schroder Euro Corp Bond", "Schroder",
-            "2026-06-05", "2026-06-05", "Up to date", NavSyncStatusKind.UpToDate, sample));
+        ReadAtText = "2026-11-30 08:04";
+        var nav = new DateTimeOffset(2026, 11, 27, 0, 0, 0, TimeSpan.Zero);
+        var prev = new DateTimeOffset(2026, 11, 20, 0, 0, 0, TimeSpan.Zero);
+        AddRow(new NavSyncStatusRow(new Isin("LU0240877869"), "Schroder ISF Global Smlr Coms A Acc USD", "Schroder", nav, prev, NavSyncStatusKind.Changed));
+        AddRow(new NavSyncStatusRow(new Isin("LU1983299162"), "Schroder ISF Glbl Alt Engy A Acc USD", "Schroder", nav, null, NavSyncStatusKind.New));
+        AddRow(new NavSyncStatusRow(new Isin("LU0228659784"), "Schroder ISF BIC A Acc USD", "Schroder", nav, nav, NavSyncStatusKind.UpToDate));
+        SelectedRow = Rows[0];
+        UpdateCounts();
     }
+
+    /// <summary>Handles one tick. Public so a test or the parent can feed it directly.</summary>
+    public void ApplyStepEvent(StepEvent tick)
+    {
+        var now = Now();
+        if (tick.Isin is not { } isin)
+        {
+            UniverseSteps.FirstOrDefault(u => u.Step == tick.Step)?.Apply(tick, now);
+            return;
+        }
+
+        if (!_byIsin.TryGetValue(isin.Value, out var row))
+            return;
+
+        var groupBefore = row.Group;
+        var sortBefore = row.SortGroup;
+        var ended = row.ApplyEvent(tick, now);
+        AfterRowChanged(row, groupBefore, sortBefore);
+
+        if (ended)
+            _ = OnRunEndedAsync(row, tick);
+    }
+
+    public void Dispose() => _disposables.Dispose();
+
+    // ── Loading ─────────────────────────────────────────────────────────
 
     private async Task OnRefreshAsync()
     {
@@ -139,27 +373,76 @@ public sealed class NavSyncViewModel : ViewModelBase
         IsBusy = true;
         try
         {
-            // No ConfigureAwait(false): resume on the UI thread so the
-            // ObservableCollection mutations below are dispatcher-safe.
+            ShowSource();
+
+            // No ConfigureAwait(false): resume on the UI thread for the collection changes.
             var rows = await _detector.DescribeAsync();
-
-            Rows.Clear();
-            foreach (var row in rows)
-                Rows.Add(NavSyncStatusRowViewModel.From(row));
-
-            var willRaise = rows.Count(r => r.Kind is NavSyncStatusKind.New or NavSyncStatusKind.Changed);
-            SummaryText = $"{willRaise} of {rows.Count} funds have new NAV data";
+            Merge(rows);
+            ReadAtText = Now().ToString("yyyy-MM-dd HH:mm");
             HasLoaded = true;
+
+            SourceProblemIsError = string.IsNullOrWhiteSpace(_options?.YieldRaccoonDbPath);
+            SourceProblemText = rows.Count > 0 ? null
+                : SourceProblemIsError ? "YieldRaccoon DB path is empty. Set it in Settings."
+                : string.IsNullOrWhiteSpace(_options?.CompanyFilter) ? "YieldRaccoon has no funds."
+                : $"No fund from \"{_options!.CompanyFilter}\" in YieldRaccoon. The filter is set in Settings.";
+
+            Log($"Refresh: {rows.Count} funds, {Count(NavSyncRowGroup.WillRaise)} will raise.");
         }
         catch (Exception ex)
         {
+            // Keep the rows we had; say what went wrong where it's seen.
             _logger?.Error(ex, "NAV Sync refresh failed");
-            SummaryText = "Refresh failed — see log.";
+            SourceProblemIsError = true;
+            SourceProblemText = $"✕ Refresh failed · {ex.Message}";
+            Log($"Refresh failed: {ex.Message}");
         }
         finally { IsBusy = false; }
     }
 
-    private async Task OnCheckAndRunAsync()
+    /// <summary>Updates rows in place by ISIN, so a run's dots survive a refresh.</summary>
+    private void Merge(IReadOnlyList<NavSyncStatusRow> rows)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var status in rows)
+        {
+            seen.Add(status.Isin.Value);
+            if (_byIsin.TryGetValue(status.Isin.Value, out var row))
+                row.Apply(status);
+            else
+                AddRow(status);
+        }
+
+        foreach (var gone in Rows.Where(r => !seen.Contains(r.Isin)).ToList())
+        {
+            Rows.Remove(gone);
+            _byIsin.Remove(gone.Isin);
+        }
+
+        RowsView.Refresh();
+        SelectedRow = SelectedRow is { } sel && _byIsin.ContainsKey(sel.Isin)
+            ? sel
+            : RowsView.Cast<NavSyncFundRowViewModel>().FirstOrDefault();
+        UpdateCounts();
+    }
+
+    private void AddRow(NavSyncStatusRow status)
+    {
+        var row = new NavSyncFundRowViewModel(status);
+        _byIsin[row.Isin] = row;
+        Rows.Add(row);
+    }
+
+    private void ShowSource()
+    {
+        if (_options is null) return;
+        CompanyLabel = string.IsNullOrWhiteSpace(_options.CompanyFilter) ? "All companies" : _options.CompanyFilter;
+        YrDbStatusText = string.IsNullOrWhiteSpace(_options.YieldRaccoonDbPath) ? "not set" : "configured";
+    }
+
+    // ── Raising ─────────────────────────────────────────────────────────
+
+    private async Task OnRaiseAsync()
     {
         if (_detector is null) return;
 
@@ -168,30 +451,153 @@ public sealed class NavSyncViewModel : ViewModelBase
         {
             var published = await _detector.DetectAndPublishAsync();
             _logger?.Info("NAV Sync: published {Count} signal(s)", published.Count);
+
+            if (published.Count == 0)
+            {
+                Log("Raise: nothing new at click time. Nothing sent.");
+                PillTone = NavSyncPillTone.None;
+                PillText = $"Raise · {Now():HH:mm} · nothing new, nothing sent";
+                return;
+            }
+
+            StartPill("Raised", published.Select(s => s.Isin.Value));
+            Log($"Raised {published.Count} signal(s): {string.Join(", ", published.Select(s => s.Isin.Value))}.");
         }
         catch (Exception ex)
         {
-            _logger?.Error(ex, "NAV Sync check-and-run failed");
+            _logger?.Error(ex, "NAV Sync raise failed");
+            PillTone = NavSyncPillTone.Failed;
+            PillText = $"✕ Raise failed · {ex.Message}";
+            Log($"Raise failed: {ex.Message}");
         }
         finally { IsBusy = false; }
     }
 
-    private async Task OnSendSignalAsync(NavSyncStatusRowViewModel? row)
+    private async Task OnSendSignalAsync(NavSyncFundRowViewModel? row)
     {
         if (_publisher is null || row is null) return;
 
         try
         {
-            // Publish straight through the bus — bypassing the detector/dedup —
-            // so this forces a run for the fund even when it's "Up to date".
-            var signal = new NavChangeSignal(new Isin(row.Isin), row.NavDate);
+            // Straight through the bus, skipping the detector's date check: debug affordances
+            // bypass policy, not transport.
+            var signal = new NavChangeSignal(row.IsinId, row.NavDate);
             await _publisher.PublishAsync(new[] { signal });
-            _logger?.Info("NAV Sync debug: published 1 signal for {Isin} @ {NavDate:yyyy-MM-dd}",
-                row.Isin, row.NavDate);
+            _logger?.Info("NAV Sync debug: published 1 signal for {Isin} @ {NavDate:yyyy-MM-dd}", row.Isin, row.NavDate);
+
+            StartPill("Debug ▶", new[] { row.Isin });
+            Log($"Debug signal for {row.Isin} @ {row.NavDate:yyyy-MM-dd} (date check skipped).");
         }
         catch (Exception ex)
         {
             _logger?.Error(ex, "NAV Sync debug send-signal failed for {Isin}", row.Isin);
+            Log($"Debug signal for {row.Isin} failed: {ex.Message}");
         }
     }
+
+    private void StartPill(string prefix, IEnumerable<string> isins)
+    {
+        _pending.Clear();
+        foreach (var isin in isins)
+            _pending.Add(isin);
+        _pillPrefix = $"{prefix} · {Now():yyyy-MM-dd HH:mm}";
+        _sent = _pending.Count;
+        _done = 0;
+        _failed = 0;
+        PillTone = NavSyncPillTone.Running;
+        UpdatePillText();
+    }
+
+    private void UpdatePillText()
+    {
+        var text = $"{_pillPrefix} · {_sent} sent · {_done} done";
+        if (_failed > 0)
+            text += $", {_failed} failed";
+        PillText = text;
+    }
+
+    // ── Run end ─────────────────────────────────────────────────────────
+
+    private async Task OnRunEndedAsync(NavSyncFundRowViewModel row, StepEvent tick)
+    {
+        var failed = tick.Kind == StepEventKind.Failed;
+        Log(failed
+            ? $"{row.Isin}: step {tick.Step.Value} failed: {tick.Message}"
+            : $"{row.Isin}: run finished.");
+
+        if (_pending.Remove(row.Isin))
+        {
+            if (failed) _failed++;
+            else _done++;
+            UpdatePillText();
+            if (_pending.Count == 0)
+                PillTone = _failed > 0 ? NavSyncPillTone.Failed : NavSyncPillTone.Ok;
+        }
+
+        // Re-read the one fund: a committed anchor turns it Up to date, a failure leaves it Changed.
+        if (_detector is null) return;
+        try
+        {
+            var status = await _detector.DescribeAsync(row.IsinId);
+            if (status is null) return;
+
+            var groupBefore = row.Group;
+            var sortBefore = row.SortGroup;
+            row.Apply(status);
+            AfterRowChanged(row, groupBefore, sortBefore);
+        }
+        catch (Exception ex)
+        {
+            _logger?.Error(ex, "NAV Sync: re-reading {Isin} after its run failed", row.Isin);
+            Log($"{row.Isin}: re-read after the run failed: {ex.Message}");
+        }
+    }
+
+    // ── Grid ────────────────────────────────────────────────────────────
+
+    /// <summary>Re-sorts and re-filters only when the row moved group, so a busy run doesn't churn the grid.</summary>
+    private void AfterRowChanged(NavSyncFundRowViewModel row, NavSyncRowGroup groupBefore, int sortBefore)
+    {
+        if (row.Group == groupBefore && row.SortGroup == sortBefore)
+            return;
+        RowsView.Refresh();
+        UpdateCounts();
+    }
+
+    private bool Matches(object item)
+    {
+        if (item is not NavSyncFundRowViewModel row) return false;
+        if (GroupFilter is { } group && row.Group != group) return false;
+
+        var text = SearchText.Trim();
+        return text.Length == 0
+               || row.Isin.Contains(text, StringComparison.OrdinalIgnoreCase)
+               || row.Name.Contains(text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private int Count(NavSyncRowGroup group) => Rows.Count(r => r.Group == group);
+
+    private void UpdateCounts()
+    {
+        var raise = Count(NavSyncRowGroup.WillRaise);
+        RaiseText = raise switch
+        {
+            0 => "▶ Nothing to raise",
+            1 => "▶ Raise 1 signal",
+            _ => $"▶ Raise {raise} signals",
+        };
+        SummaryText = raise > 0
+            ? $"{raise} of {Rows.Count} funds have new NAV"
+            : $"All {Rows.Count} funds are up to date";
+        RaisePropertiesChanged(nameof(AllCountText), nameof(WillRaiseCountText), nameof(InRunCountText), nameof(UpToDateCountText));
+    }
+
+    private void Log(string line)
+    {
+        LogLines.Insert(0, $"{Now():yyyy-MM-dd HH:mm} · {line}");
+        while (LogLines.Count > MaxLogLines)
+            LogLines.RemoveAt(LogLines.Count - 1);
+    }
+
+    private DateTimeOffset Now() => (_uiScheduler?.Now ?? DateTimeOffset.Now).ToLocalTime();
 }
