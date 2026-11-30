@@ -8,7 +8,7 @@ namespace FikaFinans.Application.Pipeline.Signals;
 /// One row of the local NAV-sync status grid: a candidate fund (after the
 /// company filter) with its latest YR NAV date compared against the
 /// <c>IsinProgressEntity</c> dedup anchor, plus a display <see cref="Kind"/>.
-/// Produced by <see cref="NavChangeDetector.DescribeAsync"/>.
+/// Produced by <see cref="NavChangeDetector.DescribeAsync(CancellationToken)"/>.
 /// </summary>
 /// <remarks>
 /// Unlike <see cref="NavChangeSignal"/> (will-raise funds only), a status row

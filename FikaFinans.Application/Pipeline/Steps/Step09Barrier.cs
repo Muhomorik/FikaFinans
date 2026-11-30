@@ -13,7 +13,7 @@ namespace FikaFinans.Application.Pipeline.Steps;
 /// classifies funds from: the latest trading dates and the progress rows.
 /// </summary>
 /// <remarks>
-/// <see cref="NavChangeDetector.DescribeAsync"/>'s status alone is not enough: a failed run
+/// <see cref="NavChangeDetector.DescribeAsync(CancellationToken)"/>'s status alone is not enough: a failed run
 /// keeps the anchor, so a failed fund reads <c>Changed</c> — or <c>New</c> after a failed
 /// first run — the same as one not yet started. The row tells them apart: a fail leaves its
 /// trading date and error behind.

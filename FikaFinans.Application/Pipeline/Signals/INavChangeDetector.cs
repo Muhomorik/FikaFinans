@@ -1,3 +1,5 @@
+using FikaFinans.Domain.Identifiers;
+
 namespace FikaFinans.Application.Pipeline.Signals;
 
 /// <summary>
@@ -34,6 +36,16 @@ public interface INavChangeDetector
     /// <param name="ct">Cancels the underlying reads.</param>
     /// <returns>One status row per candidate fund; never null, possibly empty.</returns>
     Task<IReadOnlyList<NavSyncStatusRow>> DescribeAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Describe one fund, classified as <see cref="DescribeAsync(CancellationToken)"/> does.
+    /// Used to re-read a single grid row when that fund's run ends. Publishes nothing.
+    /// </summary>
+    /// <param name="isin">The fund to describe.</param>
+    /// <param name="ct">Cancels the underlying reads.</param>
+    /// <returns>The fund's status row, or null when it isn't a candidate (unknown to the
+    /// provider, or dropped by the company filter).</returns>
+    Task<NavSyncStatusRow?> DescribeAsync(Isin isin, CancellationToken ct = default);
 
     /// <summary>
     /// Detect and, if any signals were raised, publish them through the

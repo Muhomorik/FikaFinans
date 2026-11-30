@@ -2,7 +2,7 @@ namespace FikaFinans.Application.Pipeline.Signals;
 
 /// <summary>
 /// Display classification of a fund in the local NAV-sync status grid, derived
-/// by <see cref="NavChangeDetector.DescribeAsync"/> from the fund's latest YR
+/// by <see cref="NavChangeDetector.DescribeAsync(CancellationToken)"/> from the fund's latest YR
 /// NAV date vs its <c>IsinProgressEntity</c> anchor + state.
 /// </summary>
 /// <remarks>

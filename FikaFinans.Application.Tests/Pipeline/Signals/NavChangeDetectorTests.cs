@@ -3,6 +3,7 @@ using AutoFixture.AutoMoq;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
+using FikaFinans.Domain.Identifiers;
 using Moq;
 
 namespace FikaFinans.Application.Tests.Pipeline.Signals;
@@ -237,5 +238,52 @@ public sealed class NavChangeDetectorTests
 
         Assert.That(rows.Select(r => r.Isin.Value), Is.EqualTo(new[] { "LU0003" }),
             "company filter applies to the display grid too");
+    }
+
+    // ── DescribeAsync(Isin): one fund, re-read when its run ends ──────────────
+
+    [Test]
+    public async Task DescribeAsync_OneFundCommitted_ReturnsThatRowUpToDate()
+    {
+        SetupProvider(
+            new FundNavInfo("LU0001", June5, "TestCo", "Acme Global Equity"),
+            new FundNavInfo("LU0002", June5, "TestCo"));
+        _isinProgress
+            .Setup(x => x.GetAsync(Partition, "LU0001", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Row("LU0001", June5));
+
+        var row = await CreateSut().DescribeAsync(new Isin("LU0001"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(row, Is.Not.Null);
+            Assert.That(row!.Isin.Value, Is.EqualTo("LU0001"));
+            Assert.That(row.Name, Is.EqualTo("Acme Global Equity"));
+            Assert.That(row.LastProcessedNavDate, Is.EqualTo(June5));
+            Assert.That(row.Kind, Is.EqualTo(NavSyncStatusKind.UpToDate));
+        });
+    }
+
+    [Test]
+    public async Task DescribeAsync_OneFundWithoutProgressRow_ClassifiesNew()
+    {
+        SetupProvider(new FundNavInfo("LU0001", June5, "TestCo"));
+        _isinProgress
+            .Setup(x => x.GetAsync(Partition, "LU0001", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IsinProgressEntity?)null);
+
+        var row = await CreateSut().DescribeAsync(new Isin("LU0001"));
+
+        Assert.That(row?.Kind, Is.EqualTo(NavSyncStatusKind.New));
+    }
+
+    [Test]
+    public async Task DescribeAsync_OneFundFromOtherCompany_ReturnsNull()
+    {
+        SetupProvider(new FundNavInfo("LU0001", June5, "OtherCo"));
+
+        var row = await CreateSut().DescribeAsync(new Isin("LU0001"));
+
+        Assert.That(row, Is.Null, "a fund the company filter drops is not a candidate");
     }
 }
