@@ -239,7 +239,18 @@ public sealed class Step9FundsViewModel : ViewModelBase, IDisposable
     public bool IsChartView
     {
         get => _isChartView;
-        set => SetProperty(ref _isChartView, value, nameof(IsChartView));
+        set
+        {
+            SetProperty(ref _isChartView, value, nameof(IsChartView));
+            RaisePropertyChanged(nameof(IsFundsView));
+        }
+    }
+
+    /// <summary>The other side of <see cref="IsChartView"/>, for the Funds toggle and the grid's visibility.</summary>
+    public bool IsFundsView
+    {
+        get => !_isChartView;
+        set => IsChartView = !value;
     }
 
     /// <summary>One line per fund with a record: NAV rebased to 100, coloured by signal.</summary>
@@ -389,7 +400,34 @@ public sealed class Step9FundsViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// Run All's pass, which reports on the runner's own stream rather than through
+    /// <see cref="IStepEventSource"/>; the main window hands its ticks on. Succeeded reloads
+    /// the stored pass, as a signal-driven pass's does.
+    /// </summary>
+    public void ApplyRunAllPassEvent(StepEvent tick)
+    {
+        ArgumentNullException.ThrowIfNull(tick);
+
+        ApplyPassEvent(tick);
+        if (tick.Kind == StepEventKind.Succeeded)
+            _ = ReloadAfterRunAllAsync();
+    }
+
     public void Dispose() => _disposables.Dispose();
+
+    /// <summary>Never throws — the caller does not await it.</summary>
+    private async Task ReloadAfterRunAllAsync()
+    {
+        try
+        {
+            await LoadStoredPassAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger?.Error(ex, "Step 9 tab: stored pass load after Run All failed");
+        }
+    }
 
     // ── Work ──────────────────────────────────────────────────────────
 

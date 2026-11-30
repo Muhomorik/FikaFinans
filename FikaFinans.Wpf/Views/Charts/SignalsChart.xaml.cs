@@ -38,10 +38,26 @@ public partial class SignalsChart : UserControl
         set => SetValue(LegendItemsProperty, value);
     }
 
+    public static readonly DependencyProperty FundDoubleClickedCommandProperty =
+        DependencyProperty.Register(nameof(FundDoubleClickedCommand), typeof(ICommand), typeof(SignalsChart));
+
+    /// <summary>Two clicks on the same fund's line closer than this make a double-click.</summary>
+    private static readonly TimeSpan DoubleClickTime = TimeSpan.FromMilliseconds(500);
+
+    private string? _lastClickedIsin;
+    private DateTime _lastClickedAt;
+
     public ICommand? FundClickedCommand
     {
         get => (ICommand?)GetValue(FundClickedCommandProperty);
         set => SetValue(FundClickedCommandProperty, value);
+    }
+
+    /// <summary>Runs with the fund's ISIN on a double-click on its line; the first click still runs <see cref="FundClickedCommand"/>.</summary>
+    public ICommand? FundDoubleClickedCommand
+    {
+        get => (ICommand?)GetValue(FundDoubleClickedCommandProperty);
+        set => SetValue(FundDoubleClickedCommandProperty, value);
     }
 
     public SignalsChart()
@@ -55,6 +71,21 @@ public partial class SignalsChart : UserControl
     private void OnChartPointPointerDown(IChartView chart, ChartPoint? point)
     {
         if (point?.Context.Series.Tag is not string isin) return;
+
+        // LiveCharts reports point clicks only, with no click count, so a double-click is two
+        // clicks on the same line in quick succession.
+        var now = DateTime.UtcNow;
+        var isDouble = isin == _lastClickedIsin && now - _lastClickedAt <= DoubleClickTime;
+        _lastClickedIsin = isDouble ? null : isin;
+        _lastClickedAt = now;
+
+        if (isDouble)
+        {
+            if (FundDoubleClickedCommand?.CanExecute(isin) == true)
+                FundDoubleClickedCommand.Execute(isin);
+            return;
+        }
+
         if (FundClickedCommand?.CanExecute(isin) == true)
             FundClickedCommand.Execute(isin);
     }

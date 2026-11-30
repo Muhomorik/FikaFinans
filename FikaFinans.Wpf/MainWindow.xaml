@@ -278,7 +278,7 @@
                         <TextBlock Text=" 9 Universe" FontSize="12" VerticalAlignment="Center"/>
                     </StackPanel>
                 </TabItem.Header>
-                <stepViews:Step9UniverseEnricherView DataContext="{Binding Step9Tab}"/>
+                <stepViews:Step9FundsView DataContext="{Binding Step9Tab}"/>
             </TabItem>
 
             <!-- 10 · Portfolio -->
