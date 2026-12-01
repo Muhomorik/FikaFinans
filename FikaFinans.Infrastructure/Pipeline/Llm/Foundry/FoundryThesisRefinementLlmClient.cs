@@ -16,10 +16,11 @@ namespace FikaFinans.Infrastructure.Pipeline.Llm.Foundry;
 
 // Foundry-backed thesis refinement. Mirrors steps 05 / 06: create an ephemeral
 // declarative agent with the system prompt baked in, fire one
-// CreateResponseAsync per fund, then delete the agent. Failures (invalid JSON
-// after one retry, non-Completed status, timeout) collapse to the baseline with a
-// fallback rationale — so each one is logged here at Warn: to the caller it looks
-// like a real confirmation.
+// CreateResponseAsync per fund, then delete the agent. A bad answer (invalid JSON
+// after one retry, non-Completed status) collapses to the baseline with a fallback
+// rationale — logged here at Warn, since to the caller it looks like a real
+// confirmation. Not reaching the model (sign-in, network, timeout) throws instead,
+// so the step fails and the fund is retried — see LlmFailure.
 public sealed class FoundryThesisRefinementLlmClient : IThesisRefinementLlmClient
 {
     private static readonly TimeSpan RunTimeout = TimeSpan.FromMinutes(2);
@@ -141,9 +142,14 @@ public sealed class FoundryThesisRefinementLlmClient : IThesisRefinementLlmClien
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            _logger.Warn("Thesis LLM call timed out — {0}, after {1}: keeping baseline {2}",
-                agentName, RunTimeout, baseline);
-            return ThesisRefinementVerdict.ConfirmBaseline(baseline, FallbackRationale(baseline));
+            // The model never answered: fail the step rather than save the baseline as its verdict.
+            _logger.Warn("Thesis LLM call timed out — {0}, after {1}", agentName, RunTimeout);
+            throw LlmFailure.Timeout("Thesis LLM call", agentName, RunTimeout);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && LlmFailure.IsInfrastructure(ex))
+        {
+            _logger.Warn(ex, "Thesis LLM not reached — {0}: failing the step", agentName);
+            throw;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -7,6 +7,7 @@ using FikaFinans.Domain.Identifiers;
 using FikaFinans.Domain.Macro;
 using FikaFinans.Domain.Portfolio;
 using FikaFinans.Infrastructure.Pipeline.Json;
+using FikaFinans.Infrastructure.Pipeline.Llm.Foundry;
 using System.Diagnostics;
 using System.Text.Json;
 
@@ -355,8 +356,10 @@ public sealed class UniverseEnricherAgent : IUniverseEnricherAgent
                 new DifferentiatorRequest { Primary = primary, Alternatives = peers }, ct);
             return lines.ToDictionary(l => (Isin)l.Isin, l => l.Differentiator ?? string.Empty);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!LlmFailure.IsInfrastructure(ex) && ex is not OperationCanceledException)
         {
+            // A bad answer leaves this fund without differentiators. Not reaching the model at all
+            // (sign-in, network, timeout) goes up and fails the pass, so nothing wrong is saved.
             warnings.Add($"fund {primary.Isin} differentiator LLM failed: {ex.GetType().Name} — emitting empty differentiators");
             return new Dictionary<Isin, string>();
         }

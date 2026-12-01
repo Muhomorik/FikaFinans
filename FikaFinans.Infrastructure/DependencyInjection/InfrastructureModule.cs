@@ -296,9 +296,20 @@ public sealed class InfrastructureModule : Autofac.Module
         return FundDataFileSet.FromFolder(settings.DataFolder);
     }
 
-    private static DefaultAzureCredential BuildAzureCredential(IComponentContext _)
+    private static Azure.Core.TokenCredential BuildAzureCredential(IComponentContext ctx)
     {
-        return new DefaultAzureCredential();
+        // AzureCliCredential starts an `az` process per token and caches nothing, and the Foundry
+        // SDKs (System.ClientModel) don't cache either — so the cache wraps the credential here.
+        // With one `az` call an hour, a long process timeout costs nothing and rides out a slow
+        // cold start.
+        var inner = new DefaultAzureCredential(new DefaultAzureCredentialOptions
+        {
+            CredentialProcessTimeout = TimeSpan.FromSeconds(60),
+        });
+        return new CachingTokenCredential(
+            inner,
+            ctx.Resolve<TimeProvider>(),
+            LogManager.GetLogger(typeof(CachingTokenCredential).FullName!));
     }
 
     private static AIProjectClient BuildAIProjectClient(IComponentContext ctx)

@@ -64,8 +64,10 @@ public sealed class FoundryMacroLlmClient : IMacroLlmClient
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
+            // Not rethrown as cancellation: the step entry reads that as shutdown and leaves the
+            // fund's row in flight, where a timeout must fail it.
             _logger.Warn("Macro LLM call timed out — {0}, after {1}", agentName, RunTimeout);
-            throw;
+            throw LlmFailure.Timeout("Macro LLM call", agentName, RunTimeout);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

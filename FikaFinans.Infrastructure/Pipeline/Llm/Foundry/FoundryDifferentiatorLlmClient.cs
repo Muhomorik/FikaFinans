@@ -21,8 +21,9 @@ namespace FikaFinans.Infrastructure.Pipeline.Llm.Foundry;
 /// Foundry-backed differentiator writer for step 09. Mirrors FoundryFundCatalystLlmClient
 /// (step 06): create an ephemeral declarative agent with the system prompt baked in,
 /// fire one CreateResponseAsync, one corrective retry on invalid JSON, then delete the agent.
-/// Failures collapse to an empty list — the agent fills in empty strings — so each one is
-/// logged here at Warn: to the caller an outage looks like an answer with nothing in it.
+/// A bad answer collapses to an empty list — the agent fills in empty strings — logged here at
+/// Warn. Not reaching the model (sign-in, network, timeout) throws instead, so the pass fails
+/// rather than saving empty differentiators — see <see cref="LlmFailure"/>.
 /// </summary>
 public sealed class FoundryDifferentiatorLlmClient : IDifferentiatorLlmClient
 {
@@ -147,9 +148,16 @@ public sealed class FoundryDifferentiatorLlmClient : IDifferentiatorLlmClient
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            _logger.Warn("Differentiator LLM call timed out — {0}, after {1}: fund {2} gets no differentiators",
+            // The model never answered: fail the step rather than save empty differentiators.
+            _logger.Warn("Differentiator LLM call timed out — {0}, after {1}, fund {2}",
                 agentName, RunTimeout, request.Primary.Isin);
-            return Array.Empty<DifferentiatorLine>();
+            throw LlmFailure.Timeout("Differentiator LLM call", agentName, RunTimeout);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && LlmFailure.IsInfrastructure(ex))
+        {
+            _logger.Warn(ex, "Differentiator LLM not reached — {0}, fund {1}: failing the step",
+                agentName, request.Primary.Isin);
+            throw;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
