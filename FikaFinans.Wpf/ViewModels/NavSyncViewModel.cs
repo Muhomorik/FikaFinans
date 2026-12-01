@@ -335,6 +335,17 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         RowsView.SortDescriptions.Add(new SortDescription(nameof(NavSyncFundRowViewModel.SortGroup), ListSortDirection.Ascending));
         RowsView.SortDescriptions.Add(new SortDescription(nameof(NavSyncFundRowViewModel.Name), ListSortDirection.Ascending));
 
+        // Rows change group while runs go. Live shaping re-places just the row that changed;
+        // a Refresh would rebuild every row in the grid. Live sorting with no properties listed
+        // follows the current SortDescriptions, so a column header sort stays live too.
+        if (RowsView is ICollectionViewLiveShaping live)
+        {
+            live.IsLiveSorting = true;
+            live.IsLiveFiltering = true;
+            live.LiveFilteringProperties.Add(nameof(NavSyncFundRowViewModel.Group));
+            live.LiveFilteringProperties.Add(nameof(NavSyncFundRowViewModel.Name));
+        }
+
         RefreshCommand = new AsyncCommand(OnRefreshAsync, () => !IsBusy);
         RaiseCommand = new AsyncCommand(OnRaiseAsync, () => !IsBusy && !IsRunning && Count(NavSyncRowGroup.WillRaise) > 0);
         SendSignalCommand = new AsyncCommand<NavSyncFundRowViewModel>(OnSendSignalAsync, r => r is { IsInRun: false } && !IsRunning);
@@ -386,7 +397,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         }
 
         if (moved)
-            RefreshGrid();
+            UpdateCounts();
 
         if (ended.Count > 0)
             _ = OnRunsEndedAsync(ended);
@@ -457,7 +468,6 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
             _byIsin.Remove(gone.Isin);
         }
 
-        RowsView.Refresh();
         SelectedRow = SelectedRow is { } sel && _byIsin.ContainsKey(sel.Isin)
             ? sel
             : RowsView.Cast<NavSyncFundRowViewModel>().FirstOrDefault();
@@ -562,7 +572,6 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         foreach (var isin in _pending)
             if (_byIsin.TryGetValue(isin, out var row))
                 row.MarkQueued();
-        RowsView.Refresh();
         UpdateCounts();
     }
 
@@ -623,7 +632,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
             }
 
             if (moved)
-                RefreshGrid();
+                UpdateCounts();
         }
         catch (Exception ex)
         {
@@ -638,17 +647,11 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     #region Grid
 
     /// <summary>
-    /// True when the row changed group or sort place, so the grid needs a re-sort and
-    /// re-filter. Only then: a refresh rebuilds every row.
+    /// True when the row changed group or sort place, so the pill counts and the Raise button
+    /// need updating. The grid follows by itself (live shaping, see the constructor).
     /// </summary>
     private static bool HasMoved(NavSyncFundRowViewModel row, NavSyncRowGroup groupBefore, int sortBefore) =>
         row.Group != groupBefore || row.SortGroup != sortBefore;
-
-    private void RefreshGrid()
-    {
-        RowsView.Refresh();
-        UpdateCounts();
-    }
 
     private bool Matches(object item)
     {
