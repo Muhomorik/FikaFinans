@@ -317,9 +317,14 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         ShowSource();
 
         // Every step's ticks: with an ISIN they move that fund's row, without one the strip.
+        // Collected off the UI thread for 250 ms, then posted as one batch: a run sends many
+        // ticks, and handling them one by one rebuilt the grid on each and froze the window.
+        // Every tick is kept, in order.
         _disposables.Add(stepEvents.Events
+            .Buffer(TimeSpan.FromMilliseconds(250), Scheduler.Default)
+            .Where(batch => batch.Count > 0)
             .ObserveOn(uiScheduler)
-            .Subscribe(ApplyStepEvent, ex => _logger.Error(ex, "NAV Sync: step event stream failed")));
+            .Subscribe(ApplyStepEvents, ex => _logger.Error(ex, "NAV Sync: step event stream failed")));
     }
 
     /// <summary>Designer constructor.</summary>
@@ -351,26 +356,40 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         UpdateCounts();
     }
 
-    /// <summary>Handles one tick. Public so a test or the parent can feed it directly.</summary>
-    public void ApplyStepEvent(StepEvent tick)
+    /// <summary>
+    /// Handles one batch of ticks, in order: moves each fund's row, then refreshes the grid
+    /// once if any row changed group, then re-reads the funds whose run ended.
+    /// Public so a test or the parent can feed it directly.
+    /// </summary>
+    public void ApplyStepEvents(IList<StepEvent> batch)
     {
         var now = Now();
-        if (tick.Isin is not { } isin)
+        var moved = false;
+        var ended = new List<(NavSyncFundRowViewModel Row, StepEvent Tick)>();
+
+        foreach (var tick in batch)
         {
-            UniverseSteps.FirstOrDefault(u => u.Step == tick.Step)?.Apply(tick, now);
-            return;
+            if (tick.Isin is not { } isin)
+            {
+                UniverseSteps.FirstOrDefault(u => u.Step == tick.Step)?.Apply(tick, now);
+                continue;
+            }
+
+            if (!_byIsin.TryGetValue(isin.Value, out var row))
+                continue;
+
+            var groupBefore = row.Group;
+            var sortBefore = row.SortGroup;
+            if (row.ApplyEvent(tick, now))
+                ended.Add((row, tick));
+            moved |= HasMoved(row, groupBefore, sortBefore);
         }
 
-        if (!_byIsin.TryGetValue(isin.Value, out var row))
-            return;
+        if (moved)
+            RefreshGrid();
 
-        var groupBefore = row.Group;
-        var sortBefore = row.SortGroup;
-        var ended = row.ApplyEvent(tick, now);
-        AfterRowChanged(row, groupBefore, sortBefore);
-
-        if (ended)
-            _ = OnRunEndedAsync(row, tick);
+        if (ended.Count > 0)
+            _ = OnRunsEndedAsync(ended);
     }
 
     public void Dispose() => _disposables.Dispose();
@@ -559,39 +578,58 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
 
     #region Run end
 
-    private async Task OnRunEndedAsync(NavSyncFundRowViewModel row, StepEvent tick)
+    /// <summary>
+    /// The funds whose run ended in one batch: counts them on the pill, then re-reads them
+    /// all with one detector read in the background and refreshes the grid once.
+    /// </summary>
+    private async Task OnRunsEndedAsync(IReadOnlyList<(NavSyncFundRowViewModel Row, StepEvent Tick)> ended)
     {
-        var failed = tick.Kind == StepEventKind.Failed;
-        Log(failed
-            ? $"{row.Isin}: step {tick.Step.Value} failed: {tick.Message}"
-            : $"{row.Isin}: run finished.");
-
-        if (_pending.Remove(row.Isin))
+        foreach (var (row, tick) in ended)
         {
-            if (failed) _failed++;
-            else _done++;
-            UpdatePillText();
-            if (_pending.Count == 0)
-                PillTone = _failed > 0 ? NavSyncPillTone.Failed : NavSyncPillTone.Ok;
+            var failed = tick.Kind == StepEventKind.Failed;
+            Log(failed
+                ? $"{row.Isin}: step {tick.Step.Value} failed: {tick.Message}"
+                : $"{row.Isin}: run finished.");
+
+            if (_pending.Remove(row.Isin))
+            {
+                if (failed) _failed++;
+                else _done++;
+            }
         }
 
-        // Re-read the one fund: a committed anchor turns it Up to date, a failure leaves it Changed.
+        UpdatePillText();
+        if (_pending.Count == 0)
+            PillTone = _failed > 0 ? NavSyncPillTone.Failed : NavSyncPillTone.Ok;
+
+        // Re-read the funds: a committed anchor turns one Up to date, a failure leaves it Changed.
+        // One read for the batch: the per-fund read loads the whole YieldRaccoon list anyway.
         if (_detector is null) return;
         try
         {
             var detector = _detector;
-            var status = await Task.Run(() => detector.DescribeAsync(row.IsinId));
-            if (status is null) return;
+            var statuses = await Task.Run(() => detector.DescribeAsync());
+            var byIsin = statuses.ToDictionary(s => s.Isin.Value, StringComparer.OrdinalIgnoreCase);
 
-            var groupBefore = row.Group;
-            var sortBefore = row.SortGroup;
-            row.Apply(status);
-            AfterRowChanged(row, groupBefore, sortBefore);
+            var moved = false;
+            foreach (var (row, _) in ended)
+            {
+                if (!byIsin.TryGetValue(row.Isin, out var status))
+                    continue;
+                var groupBefore = row.Group;
+                var sortBefore = row.SortGroup;
+                row.Apply(status);
+                moved |= HasMoved(row, groupBefore, sortBefore);
+            }
+
+            if (moved)
+                RefreshGrid();
         }
         catch (Exception ex)
         {
-            _logger?.Error(ex, "NAV Sync: re-reading {Isin} after its run failed", row.Isin);
-            Log($"{row.Isin}: re-read after the run failed: {ex.Message}");
+            var isins = string.Join(", ", ended.Select(e => e.Row.Isin));
+            _logger?.Error(ex, "NAV Sync: re-reading {Isins} after their runs failed", isins);
+            Log($"{isins}: re-read after the run failed: {ex.Message}");
         }
     }
 
@@ -599,11 +637,15 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
 
     #region Grid
 
-    /// <summary>Re-sorts and re-filters only when the row moved group, so a busy run doesn't churn the grid.</summary>
-    private void AfterRowChanged(NavSyncFundRowViewModel row, NavSyncRowGroup groupBefore, int sortBefore)
+    /// <summary>
+    /// True when the row changed group or sort place, so the grid needs a re-sort and
+    /// re-filter. Only then: a refresh rebuilds every row.
+    /// </summary>
+    private static bool HasMoved(NavSyncFundRowViewModel row, NavSyncRowGroup groupBefore, int sortBefore) =>
+        row.Group != groupBefore || row.SortGroup != sortBefore;
+
+    private void RefreshGrid()
     {
-        if (row.Group == groupBefore && row.SortGroup == sortBefore)
-            return;
         RowsView.Refresh();
         UpdateCounts();
     }
