@@ -205,7 +205,11 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     public bool IsBusy
     {
         get => _isBusy;
-        set => SetProperty(ref _isBusy, value, nameof(IsBusy));
+        set
+        {
+            SetProperty(ref _isBusy, value, nameof(IsBusy));
+            UpdateCommands();
+        }
     }
 
     /// <summary>
@@ -215,7 +219,11 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     public bool IsRunning
     {
         get => _isRunning;
-        set => SetProperty(ref _isRunning, value, nameof(IsRunning));
+        set
+        {
+            SetProperty(ref _isRunning, value, nameof(IsRunning));
+            UpdateCommands();
+        }
     }
 
     /// <summary>True once the grid has loaded at least once (drives load-on-first-open).</summary>
@@ -273,16 +281,19 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     public ObservableCollection<string> LogLines { get; } = new();
 
     /// <summary>Re-reads YieldRaccoon and the progress table. Raises nothing.</summary>
-    public ICommand RefreshCommand { get; }
+    public AsyncCommand RefreshCommand { get; }
 
-    /// <summary>Re-checks and raises a signal for every New or Changed fund.</summary>
-    public ICommand RaiseCommand { get; }
+    /// <summary>
+    /// Re-checks and raises a signal for every New or Changed fund. Off while it sends, and
+    /// while the funds it sent are in a run — they leave "Will raise", which it counts.
+    /// </summary>
+    public AsyncCommand RaiseCommand { get; }
 
     /// <summary>
     /// Debug: publishes one signal for the row's fund, <em>skipping the date check</em> —
     /// forces the fund through steps 1–8 even when it's Up to date. Goes through the real bus.
     /// </summary>
-    public ICommand SendSignalCommand { get; }
+    public AsyncCommand<NavSyncFundRowViewModel> SendSignalCommand { get; }
 
     /// <summary>Sets <see cref="GroupFilter"/>; the parameter null shows every fund.</summary>
     public ICommand SetGroupFilterCommand { get; }
@@ -364,8 +375,16 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
 
     public void Dispose() => _disposables.Dispose();
 
-    // ── Loading ─────────────────────────────────────────────────────────
+    #region Loading
 
+    // Every detector and publisher call goes through Task.Run: SQLite's async methods run
+    // synchronously, so a plain await would do the IO here, on the dispatcher, and freeze the
+    // window. No ConfigureAwait(false): each await resumes on the UI thread to apply the result.
+
+    /// <summary>
+    /// <see cref="RefreshCommand"/>: reads every fund in the background, then merges the rows
+    /// on the UI thread. Raises nothing.
+    /// </summary>
     private async Task OnRefreshAsync()
     {
         if (_detector is null) return;
@@ -375,8 +394,8 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         {
             ShowSource();
 
-            // No ConfigureAwait(false): resume on the UI thread for the collection changes.
-            var rows = await _detector.DescribeAsync();
+            var detector = _detector;
+            var rows = await Task.Run(() => detector.DescribeAsync());
             Merge(rows);
             ReadAtText = Now().ToString("yyyy-MM-dd HH:mm");
             HasLoaded = true;
@@ -440,8 +459,14 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         YrDbStatusText = string.IsNullOrWhiteSpace(_options.YieldRaccoonDbPath) ? "not set" : "configured";
     }
 
-    // ── Raising ─────────────────────────────────────────────────────────
+    #endregion
 
+    #region Raising
+
+    /// <summary>
+    /// <see cref="RaiseCommand"/>: re-checks and publishes in the background, then marks the
+    /// sent funds queued and starts the pill on the UI thread.
+    /// </summary>
     private async Task OnRaiseAsync()
     {
         if (_detector is null) return;
@@ -449,7 +474,8 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         IsBusy = true;
         try
         {
-            var published = await _detector.DetectAndPublishAsync();
+            var detector = _detector;
+            var published = await Task.Run(() => detector.DetectAndPublishAsync());
             _logger?.Info("NAV Sync: published {Count} signal(s)", published.Count);
 
             if (published.Count == 0)
@@ -473,6 +499,10 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         finally { IsBusy = false; }
     }
 
+    /// <summary>
+    /// <see cref="SendSignalCommand"/>: publishes one signal for the row's fund in the
+    /// background, skipping the date check, then marks it queued on the UI thread.
+    /// </summary>
     private async Task OnSendSignalAsync(NavSyncFundRowViewModel? row)
     {
         if (_publisher is null || row is null) return;
@@ -482,7 +512,8 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
             // Straight through the bus, skipping the detector's date check: debug affordances
             // bypass policy, not transport.
             var signal = new NavChangeSignal(row.IsinId, row.NavDate);
-            await _publisher.PublishAsync(new[] { signal });
+            var publisher = _publisher;
+            await Task.Run(() => publisher.PublishAsync(new[] { signal }));
             _logger?.Info("NAV Sync debug: published 1 signal for {Isin} @ {NavDate:yyyy-MM-dd}", row.Isin, row.NavDate);
 
             StartPill("Debug ▶", new[] { row.Isin });
@@ -506,6 +537,14 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         _failed = 0;
         PillTone = NavSyncPillTone.Running;
         UpdatePillText();
+
+        // Count the sent funds as in a run now, not when step 1 first ticks: the host buffers
+        // signals for a moment, and meanwhile Raise would still count them.
+        foreach (var isin in _pending)
+            if (_byIsin.TryGetValue(isin, out var row))
+                row.MarkQueued();
+        RowsView.Refresh();
+        UpdateCounts();
     }
 
     private void UpdatePillText()
@@ -516,7 +555,9 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         PillText = text;
     }
 
-    // ── Run end ─────────────────────────────────────────────────────────
+    #endregion
+
+    #region Run end
 
     private async Task OnRunEndedAsync(NavSyncFundRowViewModel row, StepEvent tick)
     {
@@ -538,7 +579,8 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         if (_detector is null) return;
         try
         {
-            var status = await _detector.DescribeAsync(row.IsinId);
+            var detector = _detector;
+            var status = await Task.Run(() => detector.DescribeAsync(row.IsinId));
             if (status is null) return;
 
             var groupBefore = row.Group;
@@ -553,7 +595,9 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         }
     }
 
-    // ── Grid ────────────────────────────────────────────────────────────
+    #endregion
+
+    #region Grid
 
     /// <summary>Re-sorts and re-filters only when the row moved group, so a busy run doesn't churn the grid.</summary>
     private void AfterRowChanged(NavSyncFundRowViewModel row, NavSyncRowGroup groupBefore, int sortBefore)
@@ -590,6 +634,19 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
             ? $"{raise} of {Rows.Count} funds have new NAV"
             : $"All {Rows.Count} funds are up to date";
         RaisePropertiesChanged(nameof(AllCountText), nameof(WillRaiseCountText), nameof(InRunCountText), nameof(UpToDateCountText));
+        UpdateCommands();
+    }
+
+    /// <summary>
+    /// Re-checks every button now, instead of on the next mouse or key input — the work ends
+    /// on a background thread, with no input to prompt WPF.
+    /// </summary>
+    private void UpdateCommands()
+    {
+        // Null while the base constructor runs the designer's setup.
+        RefreshCommand?.RaiseCanExecuteChanged();
+        RaiseCommand?.RaiseCanExecuteChanged();
+        SendSignalCommand?.RaiseCanExecuteChanged();
     }
 
     private void Log(string line)
@@ -600,4 +657,6 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     }
 
     private DateTimeOffset Now() => (_uiScheduler?.Now ?? DateTimeOffset.Now).ToLocalTime();
+
+    #endregion
 }

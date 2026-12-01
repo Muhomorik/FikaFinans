@@ -108,6 +108,7 @@ public sealed class NavSyncFundRowViewModel : ViewModelBase
     private DateTimeOffset? _lastProcessed;
     private NavSyncStatusKind _kind;
     private bool _runActive;
+    private bool _queued;
     private DateTimeOffset? _lastRunAt;
     private string? _failureText;
 
@@ -184,8 +185,11 @@ public sealed class NavSyncFundRowViewModel : ViewModelBase
         _ => 3,
     };
 
-    /// <summary>True while a run is going for the fund, by the detector or by this session's ticks.</summary>
-    public bool IsInRun => _runActive || Kind == NavSyncStatusKind.Processing;
+    /// <summary>
+    /// True while a run is going for the fund, by the detector or by this session's ticks, or
+    /// while its signal is sent and step 1 hasn't ticked yet.
+    /// </summary>
+    public bool IsInRun => _queued || _runActive || Kind == NavSyncStatusKind.Processing;
 
     public NavSyncRowGroup Group =>
         IsInRun ? NavSyncRowGroup.InRun
@@ -212,6 +216,7 @@ public sealed class NavSyncFundRowViewModel : ViewModelBase
     /// <summary>"running", "11-30" for the last run's day, or "never run" this session.</summary>
     public string RunLabel =>
         _runActive ? "running"
+        : _queued ? "queued"
         : _lastRunAt is { } at ? at.ToString("MM-dd")
         : "not run";
 
@@ -241,8 +246,21 @@ public sealed class NavSyncFundRowViewModel : ViewModelBase
         NavDate = row.LatestNavDate;
         _lastProcessed = row.LastProcessedNavDate;
         Kind = row.Kind;
+        // The detector's word replaces "queued": a fund the pipeline skipped can't stay stuck.
+        _queued = false;
         RaiseDerived();
-        RaisePropertiesChanged(nameof(LastProcessedText), nameof(HasLastProcessed));
+        RaisePropertiesChanged(nameof(LastProcessedText), nameof(HasLastProcessed), nameof(RunLabel));
+    }
+
+    /// <summary>
+    /// The fund's signal is sent; counts the row as in a run until step 1's first tick, or
+    /// until <see cref="Apply"/> brings the detector's status.
+    /// </summary>
+    internal void MarkQueued()
+    {
+        _queued = true;
+        RaiseDerived();
+        RaisePropertyChanged(nameof(RunLabel));
     }
 
     /// <summary>
@@ -255,6 +273,8 @@ public sealed class NavSyncFundRowViewModel : ViewModelBase
         var dot = Steps.FirstOrDefault(d => d.Step == tick.Step);
         if (dot is null)
             return false;
+
+        _queued = false;
 
         if (tick.Kind == StepEventKind.Started && !_runActive)
         {
