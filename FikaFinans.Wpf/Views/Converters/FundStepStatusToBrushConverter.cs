@@ -7,7 +7,7 @@ using FikaFinans.Wpf.ViewModels.Steps;
 namespace FikaFinans.Wpf.Views.Converters;
 
 /// <summary>
-/// Maps a <see cref="FundStepStatus"/> to the theme's status brush, so the per-fund step grids
+/// Maps a <see cref="FundStepStatus"/> to the theme's text-safe status brush (WCAG AA), so the per-fund step grids
 /// use the same colours as NAV Sync: running = warning (orange, NAV Sync's Processing), done =
 /// success (green), failed = error (red), not run = muted (gray).
 /// </summary>
@@ -23,10 +23,10 @@ public sealed class FundStepStatusToBrushConverter : IValueConverter
 
         var key = status switch
         {
-            FundStepStatus.Running => "ff.WarningBrush",
-            FundStepStatus.Done => "ff.SuccessBrush",
-            FundStepStatus.Failed => "ff.ErrorBrush",
-            _ => "ff.MutedBrush",
+            FundStepStatus.Running => "ff.WarningTextBrush",
+            FundStepStatus.Done => "ff.SuccessTextBrush",
+            FundStepStatus.Failed => "ff.ErrorTextBrush",
+            _ => "ff.MutedTextBrush",
         };
 
         return System.Windows.Application.Current?.TryFindResource(key) as Brush ?? Brushes.Gray;

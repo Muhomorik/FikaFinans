@@ -152,21 +152,23 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <TextBlock Text="Thesis: " Style="{StaticResource ff.SmallStyle}"/>
                             <TextBlock Text="Valid" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.BuySignalBrush}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource ff.SuccessTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text="  ·  " Style="{StaticResource ff.SmallStyle}"/>
                             <TextBlock Text="Partial" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.WatchBrush}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource ff.WarningTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text="  ·  " Style="{StaticResource ff.SmallStyle}"/>
                             <TextBlock Text="Invalid" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.SellSignalBrush}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource ff.ErrorTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text="  ·  n/a = no directional signal    ·    Method: " Style="{StaticResource ff.SmallStyle}"/>
                             <TextBlock Text="LLM" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.WatchBrush}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource ff.WarningTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text=" = refined by the LLM" Style="{StaticResource ff.SmallStyle}"/>
                         </StackPanel>
                     </Grid>
 
                     <DataGrid ItemsSource="{Binding RowsView}"
+                              CellStyle="{StaticResource ff.DataGridCellStyle}"
+                              RowStyle="{StaticResource ff.DataGridRowStyle}"
                               SelectedItem="{Binding SelectedRow}"
                               AutoGenerateColumns="False"
                               IsReadOnly="True"
@@ -212,16 +214,16 @@
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Signal}" Value="Strength">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Signal}" Value="Weakness">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Signal}" Value="Forming">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Signal}" Value="Neutral">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -234,13 +236,13 @@
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding MacroAlignment}" Value="Strong">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding MacroAlignment}" Value="Partial">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding MacroAlignment}" Value="None">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -265,16 +267,16 @@
                                         <Setter Property="ToolTipService.ShowDuration" Value="60000"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Thesis}" Value="Valid">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Thesis}" Value="Partial">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Thesis}" Value="Invalid">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Thesis}" Value="NotApplicable">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -288,10 +290,10 @@
                                 </DataGridTextColumn.HeaderStyle>
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsLlmRefined}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </DataTrigger>
                                         </Style.Triggers>

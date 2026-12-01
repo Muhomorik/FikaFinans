@@ -152,15 +152,17 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <TextBlock Text="Exposure: " Style="{StaticResource ff.SmallStyle}"/>
                             <TextBlock Text="Direct" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.BuySignalBrush}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource ff.SuccessTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text="  ·  " Style="{StaticResource ff.SmallStyle}"/>
                             <TextBlock Text="Indirect" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.WatchBrush}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource ff.WarningTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text="  ·  blank = no catalyst found" Style="{StaticResource ff.SmallStyle}"/>
                         </StackPanel>
                     </Grid>
 
                     <DataGrid ItemsSource="{Binding RowsView}"
+                              CellStyle="{StaticResource ff.DataGridCellStyle}"
+                              RowStyle="{StaticResource ff.DataGridRowStyle}"
                               SelectedItem="{Binding SelectedRow}"
                               AutoGenerateColumns="False"
                               IsReadOnly="True"
@@ -206,16 +208,16 @@
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Signal}" Value="Strength">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Signal}" Value="Weakness">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Signal}" Value="Forming">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Signal}" Value="Neutral">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -238,10 +240,10 @@
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Exposure}" Value="Direct">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Exposure}" Value="Indirect">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>

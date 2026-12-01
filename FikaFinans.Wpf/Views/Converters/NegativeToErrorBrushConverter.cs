@@ -6,7 +6,7 @@ using System.Windows.Media;
 namespace FikaFinans.Wpf.Views.Converters;
 
 /// <summary>
-/// Colours a negative number with the theme's error brush, so a losing return or a negative
+/// Colours a negative number with the theme's text-safe error brush (WCAG AA), so a losing return or a negative
 /// Sharpe stands out in a grid. Anything else — zero, positive, null — keeps the cell's own
 /// foreground.
 /// </summary>
@@ -28,7 +28,7 @@ public sealed class NegativeToErrorBrushConverter : IValueConverter
 
         if (!negative) return DependencyProperty.UnsetValue;
 
-        return System.Windows.Application.Current?.TryFindResource("ff.ErrorBrush") as Brush ?? Brushes.Red;
+        return System.Windows.Application.Current?.TryFindResource("ff.ErrorTextBrush") as Brush ?? Brushes.Red;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

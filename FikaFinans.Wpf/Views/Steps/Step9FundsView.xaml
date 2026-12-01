@@ -112,10 +112,10 @@
                 <TextBlock Text="{Binding BarrierText}" VerticalAlignment="Center" FontWeight="SemiBold">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource ff.SmallStyle}">
-                            <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                            <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsBarrierClosed}" Value="True">
-                                    <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                    <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -164,7 +164,7 @@
                 <DockPanel>
                     <!-- While a debug pass shows: the chart and grid aren't the stored pass. -->
                     <Border DockPanel.Dock="Top"
-                            Background="{StaticResource ff.WatchBrush}"
+                            Background="{StaticResource ff.WarningTextBrush}"
                             Padding="12,6"
                             Visibility="{Binding IsDebugPass, Converter={StaticResource boolToVisibility}}">
                         <DockPanel>
@@ -228,18 +228,20 @@
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <TextBlock Text="Recommendation: " Style="{StaticResource ff.SmallStyle}"/>
                                     <TextBlock Text="entry" Style="{StaticResource ff.SmallStyle}"
-                                               Foreground="{StaticResource ff.BuySignalBrush}" FontWeight="SemiBold"/>
+                                               Foreground="{StaticResource ff.SuccessTextBrush}" FontWeight="SemiBold"/>
                                     <TextBlock Text="  ·  " Style="{StaticResource ff.SmallStyle}"/>
                                     <TextBlock Text="exit" Style="{StaticResource ff.SmallStyle}"
-                                               Foreground="{StaticResource ff.SellSignalBrush}" FontWeight="SemiBold"/>
+                                               Foreground="{StaticResource ff.ErrorTextBrush}" FontWeight="SemiBold"/>
                                     <TextBlock Text="  ·  " Style="{StaticResource ff.SmallStyle}"/>
                                     <TextBlock Text="Maintain" Style="{StaticResource ff.SmallStyle}"
-                                               Foreground="{StaticResource ff.WatchBrush}" FontWeight="SemiBold"/>
+                                               Foreground="{StaticResource ff.WarningTextBrush}" FontWeight="SemiBold"/>
                                     <TextBlock Text="  ·  Skip    ·    rank is within the recommendation" Style="{StaticResource ff.SmallStyle}"/>
                                 </StackPanel>
                             </Grid>
 
                             <DataGrid ItemsSource="{Binding RowsView}"
+                                      CellStyle="{StaticResource ff.DataGridCellStyle}"
+                                      RowStyle="{StaticResource ff.DataGridRowStyle}"
                                       SelectedItem="{Binding SelectedRow}"
                                       AutoGenerateColumns="False"
                                       IsReadOnly="True"
@@ -270,13 +272,13 @@
                                                            VerticalAlignment="Center">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
-                                                            <Setter Property="Foreground" Value="{StaticResource ff.SuccessBrush}"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding Barrier}" Value="Holding">
-                                                                    <Setter Property="Foreground" Value="{StaticResource ff.WarningBrush}"/>
+                                                                    <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding Barrier}" Value="LeftOut">
-                                                                    <Setter Property="Foreground" Value="{StaticResource ff.ErrorBrush}"/>
+                                                                    <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
@@ -304,19 +306,19 @@
                                                 <Setter Property="ToolTipService.ShowDuration" Value="60000"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding Recommendation}" Value="Maintain">
-                                                        <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding Recommendation}" Value="Skip">
-                                                        <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding IsEntry}" Value="True">
-                                                        <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding IsHeldExit}" Value="True">
-                                                        <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding IsUnheldExit}" Value="True">
-                                                        <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -427,7 +429,7 @@
                                         <ProgressBar Grid.Column="1" Width="70" Height="6" Minimum="0" Maximum="100"
                                                      Value="{Binding ScorePercent, Mode=OneWay}" VerticalAlignment="Center"/>
                                         <TextBlock Grid.Column="2" Text="{Binding ScoreText}" Style="{StaticResource ff.SmallStyle}" Margin="0,0,10,0"/>
-                                        <TextBlock Grid.Column="3" Text="{Binding WeightText}" Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedBrush}" Margin="0,0,10,0"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding WeightText}" Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedTextBrush}" Margin="0,0,10,0"/>
                                         <TextBlock Grid.Column="4" Text="{Binding PointsText}" Style="{StaticResource ff.SmallStyle}" HorizontalAlignment="Right"/>
                                     </Grid>
                                 </DataTemplate>

@@ -38,7 +38,7 @@
 
         <!-- A number of the capital strip: a small caption over the value. -->
         <Style x:Key="capCaption" TargetType="TextBlock" BasedOn="{StaticResource ff.SmallStyle}">
-            <Setter Property="Foreground" Value="{StaticResource ff.MutedBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
             <Setter Property="FontSize" Value="10.5"/>
         </Style>
 
@@ -47,19 +47,19 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Tone}" Value="Buy">
-                    <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                    <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Tone}" Value="Sell">
-                    <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                    <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Tone}" Value="Trim">
-                    <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                    <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Tone}" Value="Rejected">
-                    <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                    <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Tone}" Value="None">
-                    <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                    <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                     <Setter Property="FontWeight" Value="Normal"/>
                 </DataTrigger>
             </Style.Triggers>
@@ -103,7 +103,7 @@
                            Foreground="{Binding RunStatus, Converter={StaticResource fundStatusBrush}}"/>
                 <TextBlock Text="{Binding ConfigVersionText}"
                            Style="{StaticResource ff.SmallStyle}"
-                           Foreground="{StaticResource ff.MutedBrush}"
+                           Foreground="{StaticResource ff.MutedTextBrush}"
                            Margin="12,0,0,0"
                            VerticalAlignment="Center"/>
             </StackPanel>
@@ -183,7 +183,7 @@
                 <DockPanel>
                     <!-- While a debug run shows: not the stored run, and not sendable. -->
                     <Border DockPanel.Dock="Top"
-                            Background="{StaticResource ff.WatchBrush}"
+                            Background="{StaticResource ff.WarningTextBrush}"
                             Padding="12,6"
                             Visibility="{Binding IsDebugRun, Converter={StaticResource boolToVisibility}}">
                         <DockPanel>
@@ -240,31 +240,31 @@
                                     <ColumnDefinition Width="{Binding FreeCashShare}"/>
                                     <ColumnDefinition Width="{Binding FloorShare}"/>
                                 </Grid.ColumnDefinitions>
-                                <Rectangle Grid.Column="0" Fill="{StaticResource ff.MutedBrush}" ToolTip="{Binding InvestedLegend}"/>
-                                <Rectangle Grid.Column="1" Fill="{StaticResource ff.InfoBrush}" ToolTip="{Binding BuyingLegend}"/>
-                                <Rectangle Grid.Column="2" Fill="{StaticResource ff.SuccessBrush}" ToolTip="{Binding FreeCashLegend}"/>
-                                <Rectangle Grid.Column="3" Fill="{StaticResource ff.WatchBrush}" ToolTip="{Binding FloorLegend}"/>
+                                <Rectangle Grid.Column="0" Fill="{StaticResource ff.MutedTextBrush}" ToolTip="{Binding InvestedLegend}"/>
+                                <Rectangle Grid.Column="1" Fill="{StaticResource ff.InfoTextBrush}" ToolTip="{Binding BuyingLegend}"/>
+                                <Rectangle Grid.Column="2" Fill="{StaticResource ff.SuccessTextBrush}" ToolTip="{Binding FreeCashLegend}"/>
+                                <Rectangle Grid.Column="3" Fill="{StaticResource ff.WarningTextBrush}" ToolTip="{Binding FloorLegend}"/>
                             </Grid>
                         </Border>
 
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Right" Text="{Binding CashPolicyText}" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.MutedBrush}"/>
+                                       Foreground="{StaticResource ff.MutedTextBrush}"/>
                             <WrapPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                                    <Rectangle Width="10" Height="10" Fill="{StaticResource ff.MutedBrush}" Margin="0,0,5,0"/>
+                                    <Rectangle Width="10" Height="10" Fill="{StaticResource ff.MutedTextBrush}" Margin="0,0,5,0"/>
                                     <TextBlock Text="{Binding InvestedLegend}" Style="{StaticResource ff.SmallStyle}"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                                    <Rectangle Width="10" Height="10" Fill="{StaticResource ff.InfoBrush}" Margin="0,0,5,0"/>
+                                    <Rectangle Width="10" Height="10" Fill="{StaticResource ff.InfoTextBrush}" Margin="0,0,5,0"/>
                                     <TextBlock Text="{Binding BuyingLegend}" Style="{StaticResource ff.SmallStyle}"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                                    <Rectangle Width="10" Height="10" Fill="{StaticResource ff.SuccessBrush}" Margin="0,0,5,0"/>
+                                    <Rectangle Width="10" Height="10" Fill="{StaticResource ff.SuccessTextBrush}" Margin="0,0,5,0"/>
                                     <TextBlock Text="{Binding FreeCashLegend}" Style="{StaticResource ff.SmallStyle}"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                                    <Rectangle Width="10" Height="10" Fill="{StaticResource ff.WatchBrush}" Margin="0,0,5,0"/>
+                                    <Rectangle Width="10" Height="10" Fill="{StaticResource ff.WarningTextBrush}" Margin="0,0,5,0"/>
                                     <TextBlock Text="{Binding FloorLegend}" Style="{StaticResource ff.SmallStyle}"/>
                                 </StackPanel>
                             </WrapPanel>
@@ -315,6 +315,8 @@
                     </Grid>
 
                     <DataGrid ItemsSource="{Binding RowsView}"
+                              CellStyle="{StaticResource ff.DataGridCellStyle}"
+                              RowStyle="{StaticResource ff.DataGridRowStyle}"
                               SelectedItem="{Binding SelectedRow}"
                               AutoGenerateColumns="False"
                               IsReadOnly="True"
@@ -335,13 +337,13 @@
                                                    VerticalAlignment="Center">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="{StaticResource ff.MutedBrush}"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding Kind}" Value="Send">
-                                                            <Setter Property="Foreground" Value="{StaticResource ff.SuccessBrush}"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding Kind}" Value="Rejected">
-                                                            <Setter Property="Foreground" Value="{StaticResource ff.ErrorBrush}"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -388,19 +390,19 @@
                                     <Style TargetType="TextBlock">
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Setter Property="ToolTip" Value="{Binding RecommendationToolTip}"/>
-                                        <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Recommendation}" Value="Maintain">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsEntry}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsHeldExit}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsUnheldExit}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -474,7 +476,7 @@
                             <TextBlock Text="{Binding RecommendationText, StringFormat='from {0}'}" Style="{StaticResource ff.SmallStyle}"
                                        VerticalAlignment="Center" Margin="0,0,14,0"/>
                             <TextBlock Text="{Binding ConvictionText, StringFormat='conviction {0}'}" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.MutedBrush}" VerticalAlignment="Center"/>
+                                       Foreground="{StaticResource ff.MutedTextBrush}" VerticalAlignment="Center"/>
                         </WrapPanel>
                         <TextBlock Text="{Binding WhyText}" Style="{StaticResource panelNote}" FontWeight="SemiBold"/>
 
@@ -485,11 +487,11 @@
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource panelNote}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsGatePassed}" Value="True">
-                                            <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                             <Setter Property="FontWeight" Value="SemiBold"/>
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsGatePassed}" Value="False">
-                                            <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                             <Setter Property="FontWeight" Value="SemiBold"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -509,7 +511,7 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Grid.Column="0" Text="{Binding Step}" Style="{StaticResource ff.SmallStyle}" Margin="0,0,10,0"/>
                                         <TextBlock Grid.Column="1" Text="{Binding How}" Style="{StaticResource ff.SmallStyle}"
-                                                   Foreground="{StaticResource ff.MutedBrush}" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                                                   Foreground="{StaticResource ff.MutedTextBrush}" TextWrapping="Wrap" Margin="0,0,10,0"/>
                                         <TextBlock Grid.Column="2" Text="{Binding ResultText}" Style="{StaticResource ff.SmallStyle}"
                                                    FontWeight="SemiBold" HorizontalAlignment="Right"/>
                                     </Grid>
@@ -527,7 +529,7 @@
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource panelNote}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding HasViolations}" Value="True">
-                                            <Setter Property="Foreground" Value="{StaticResource ff.ErrorBrush}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>

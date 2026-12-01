@@ -156,14 +156,16 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <TextBlock Text="Rule inputs: " Style="{StaticResource ff.SmallStyle}"/>
                             <TextBlock Text="sell trigger" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.SellSignalBrush}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource ff.ErrorTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text="  ·  " Style="{StaticResource ff.SmallStyle}"/>
                             <TextBlock Text="missing buy check" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.WatchBrush}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource ff.WarningTextBrush}" FontWeight="SemiBold"/>
                         </StackPanel>
                     </Grid>
 
                     <DataGrid ItemsSource="{Binding RowsView}"
+                              CellStyle="{StaticResource ff.DataGridCellStyle}"
+                              RowStyle="{StaticResource ff.DataGridRowStyle}"
                               SelectedItem="{Binding SelectedRow}"
                               AutoGenerateColumns="False"
                               IsReadOnly="True"
@@ -212,23 +214,23 @@
                                                     <Style TargetType="TextBlock">
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding Signal}" Value="Strength">
-                                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding Signal}" Value="Weakness">
-                                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding Signal}" Value="Forming">
-                                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding Signal}" Value="Neutral">
-                                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </TextBlock.Style>
                                             </TextBlock>
                                             <TextBlock Text=" ⚠"
-                                                       Foreground="{StaticResource ff.WarningBrush}"
+                                                       Foreground="{StaticResource ff.WarningTextBrush}"
                                                        ToolTip="{Binding QualityWarningsText}"
                                                        VerticalAlignment="Center"
                                                        Visibility="{Binding HasQualityWarnings, Converter={StaticResource boolToVisibility}}"/>
@@ -254,11 +256,11 @@
                                         <Setter Property="ToolTip" Value="{Binding WindowsToolTip}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding WindowsCheck}" Value="SellTrigger">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding WindowsCheck}" Value="MissingBuy">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -272,11 +274,11 @@
                                         <Setter Property="ToolTip" Value="{Binding DrawdownToolTip}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding DrawdownCheck}" Value="SellTrigger">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding DrawdownCheck}" Value="MissingBuy">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -290,7 +292,7 @@
                                         <Setter Property="ToolTip" Value="{Binding Sharpe12wToolTip}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Sharpe12wCheck}" Value="MissingBuy">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -304,7 +306,7 @@
                                         <Setter Property="ToolTip" Value="{Binding Sharpe2wToolTip}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Sharpe2wCheck}" Value="SellTrigger">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </DataTrigger>
                                         </Style.Triggers>

@@ -308,6 +308,8 @@
                     </Grid>
 
                     <DataGrid ItemsSource="{Binding RowsView}"
+                              CellStyle="{StaticResource ff.DataGridCellStyle}"
+                              RowStyle="{StaticResource ff.DataGridRowStyle}"
                               SelectedItem="{Binding SelectedRow}"
                               AutoGenerateColumns="False"
                               IsReadOnly="True"
@@ -316,39 +318,6 @@
                               GridLinesVisibility="Horizontal"
                               BorderThickness="0"
                               FontSize="12">
-                        <!-- A light, fixed selection tint instead of the Windows accent colour, so the
-                             coloured status text stays readable (AA) on the selected row. -->
-                        <DataGrid.CellStyle>
-                            <Style TargetType="DataGridCell" BasedOn="{StaticResource MahApps.Styles.DataGridCell}">
-                                <Style.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource ff.HoverBrush}"/>
-                                        <Setter Property="BorderBrush" Value="{StaticResource ff.HoverBrush}"/>
-                                        <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Text}"/>
-                                    </Trigger>
-                                    <Trigger Property="IsSelected" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource ff.SelectionBrush}"/>
-                                        <Setter Property="BorderBrush" Value="{StaticResource ff.SelectionBrush}"/>
-                                        <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Text}"/>
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </DataGrid.CellStyle>
-                        <!-- Hover gets a lighter tint of the same blue, also replacing the accent colour. -->
-                        <DataGrid.RowStyle>
-                            <Style TargetType="DataGridRow" BasedOn="{StaticResource MahApps.Styles.DataGridRow}">
-                                <Style.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource ff.HoverBrush}"/>
-                                        <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Text}"/>
-                                    </Trigger>
-                                    <Trigger Property="IsSelected" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource ff.SelectionBrush}"/>
-                                        <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Text}"/>
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </DataGrid.RowStyle>
                         <DataGrid.Columns>
                             <!-- ✱ New, ↑ Changed, ⟳ Processing, ✓ Up to date. -->
                             <DataGridTemplateColumn Width="28" SortMemberPath="SortGroup">

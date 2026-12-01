@@ -152,12 +152,14 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <TextBlock Text="Match: direct = category hit, free  ·  LLM = adjacent theme, one call  ·  " Style="{StaticResource ff.SmallStyle}"/>
                             <TextBlock Text="Forming ↑" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.WatchBrush}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource ff.WarningTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text=" = promoted from Neutral" Style="{StaticResource ff.SmallStyle}"/>
                         </StackPanel>
                     </Grid>
 
                     <DataGrid ItemsSource="{Binding RowsView}"
+                              CellStyle="{StaticResource ff.DataGridCellStyle}"
+                              RowStyle="{StaticResource ff.DataGridRowStyle}"
                               SelectedItem="{Binding SelectedRow}"
                               AutoGenerateColumns="False"
                               IsReadOnly="True"
@@ -203,16 +205,16 @@
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Signal}" Value="Strength">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Signal}" Value="Weakness">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Signal}" Value="Forming">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Signal}" Value="Neutral">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsPromoted}" Value="True">
                                                 <Setter Property="ToolTip" Value="{Binding SignalToolTip}"/>
@@ -229,13 +231,13 @@
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding MacroAlignment}" Value="Strong">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding MacroAlignment}" Value="Partial">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding MacroAlignment}" Value="None">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>

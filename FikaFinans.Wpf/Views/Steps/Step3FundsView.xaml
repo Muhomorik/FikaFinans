@@ -149,6 +149,8 @@
                     </StackPanel>
 
                     <DataGrid ItemsSource="{Binding RowsView}"
+                              CellStyle="{StaticResource ff.DataGridCellStyle}"
+                              RowStyle="{StaticResource ff.DataGridRowStyle}"
                               SelectedItem="{Binding SelectedRow}"
                               AutoGenerateColumns="False"
                               IsReadOnly="True"
@@ -196,7 +198,7 @@
                                         <Style.Triggers>
                                             <!-- An earlier week's context: the fund ran on a fallback. -->
                                             <DataTrigger Binding="{Binding IsContextEarlier}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -287,7 +289,7 @@
                     <TextBlock DockPanel.Dock="Top"
                                Text="{Binding SelectedRow.ContextFallbackText, FallbackValue=''}"
                                Style="{StaticResource panelNote}"
-                               Foreground="{StaticResource ff.WarningBrush}"/>
+                               Foreground="{StaticResource ff.WarningTextBrush}"/>
                     <TextBlock DockPanel.Dock="Top"
                                Text="{Binding SelectedRow.ContextSummaryText, FallbackValue=''}"
                                Style="{StaticResource panelNote}"

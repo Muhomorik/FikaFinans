@@ -152,18 +152,20 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <TextBlock Text="Recommendation: " Style="{StaticResource ff.SmallStyle}"/>
                             <TextBlock Text="entry" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.BuySignalBrush}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource ff.SuccessTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text="  ·  " Style="{StaticResource ff.SmallStyle}"/>
                             <TextBlock Text="exit" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.SellSignalBrush}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource ff.ErrorTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text="  ·  " Style="{StaticResource ff.SmallStyle}"/>
                             <TextBlock Text="Maintain" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.WatchBrush}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource ff.WarningTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text="  ·  Skip    ·    muted exit = not held, step 10 does nothing" Style="{StaticResource ff.SmallStyle}"/>
                         </StackPanel>
                     </Grid>
 
                     <DataGrid ItemsSource="{Binding RowsView}"
+                              CellStyle="{StaticResource ff.DataGridCellStyle}"
+                              RowStyle="{StaticResource ff.DataGridRowStyle}"
                               SelectedItem="{Binding SelectedRow}"
                               AutoGenerateColumns="False"
                               IsReadOnly="True"
@@ -209,16 +211,16 @@
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Signal}" Value="Strength">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Signal}" Value="Weakness">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Signal}" Value="Forming">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Signal}" Value="Neutral">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -231,16 +233,16 @@
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Thesis}" Value="Valid">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Thesis}" Value="Partial">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Thesis}" Value="Invalid">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Thesis}" Value="NotApplicable">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -277,19 +279,19 @@
                                         <Setter Property="ToolTipService.ShowDuration" Value="60000"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Recommendation}" Value="Maintain">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Recommendation}" Value="Skip">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsEntry}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.BuySignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsHeldExit}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.SellSignalBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsUnheldExit}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.PassBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
