@@ -27,6 +27,30 @@
     <SolidColorBrush x:Key="ff.MutedBrush"    Color="#95A5A6"/>
     <SolidColorBrush x:Key="ff.OverlayBrush"  Color="#44000000"/>
 
+    <!--
+        Text-safe status brushes. The brushes above are bright fills and fail
+        WCAG AA as text (2.1–3.8:1 on white). Use these for status text,
+        and as fills behind white text. Each one is ≥ 4.5:1 (AA, normal text) on
+        white, Gray10 (#F7F7F7), Gray9 (#EAEAEA) and ff.SelectionBrush, and
+        white text on it is ≥ 6:1.
+    -->
+    <SolidColorBrush x:Key="ff.InfoTextBrush"    Color="#0A5BA8"/>  <!-- 6.8:1 on white, 5.2:1 on selection -->
+    <SolidColorBrush x:Key="ff.SuccessTextBrush" Color="#156A36"/>  <!-- 6.7:1 on white, 5.1:1 on selection -->
+    <SolidColorBrush x:Key="ff.WarningTextBrush" Color="#8A4B00"/>  <!-- 6.8:1 on white, 5.2:1 on selection -->
+    <SolidColorBrush x:Key="ff.ErrorTextBrush"   Color="#B3261E"/>  <!-- 6.5:1 on white, 5.0:1 on selection -->
+    <SolidColorBrush x:Key="ff.MutedTextBrush"   Color="#4F5A5C"/>  <!-- 7.1:1 on white, 5.4:1 on selection -->
+
+    <!--
+        Grid selection with a fixed, light tint. The MahApps selection uses the
+        Windows accent colour, so its contrast depends on the user's machine and
+        it hides coloured status text. Dark text and the text brushes above stay
+        AA on this tint.
+    -->
+    <SolidColorBrush x:Key="ff.SelectionBrush"       Color="#CCE4F7"/>
+    <SolidColorBrush x:Key="ff.SelectionBorderBrush" Color="#0A5BA8"/>
+    <!-- Hover: lighter than the selection, so the two stay distinct. Text brushes are ≥ 5.7:1 on it. -->
+    <SolidColorBrush x:Key="ff.HoverBrush"           Color="#E8F2FB"/>
+
     <!-- Warning banner (amber) -->
     <SolidColorBrush x:Key="ff.WarningBackgroundBrush" Color="#FFF3CD"/>
     <SolidColorBrush x:Key="ff.WarningBorderBrush"     Color="#FFECB5"/>

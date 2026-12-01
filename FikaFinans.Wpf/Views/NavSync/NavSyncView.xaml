@@ -43,13 +43,13 @@
             <Setter Property="Background" Value="{DynamicResource MahApps.Brushes.Gray9}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding State}" Value="Running">
-                    <Setter Property="Background" Value="{StaticResource ff.WatchBrush}"/>
+                    <Setter Property="Background" Value="{StaticResource ff.WarningTextBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding State}" Value="Ok">
-                    <Setter Property="Background" Value="{StaticResource ff.SuccessBrush}"/>
+                    <Setter Property="Background" Value="{StaticResource ff.SuccessTextBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding State}" Value="Failed">
-                    <Setter Property="Background" Value="{StaticResource ff.ErrorBrush}"/>
+                    <Setter Property="Background" Value="{StaticResource ff.ErrorTextBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -62,25 +62,25 @@
             <Setter Property="Foreground" Value="White"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding State}" Value="None">
-                    <Setter Property="Foreground" Value="{StaticResource ff.MutedBrush}"/>
+                    <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
         <!-- A step's state as text colour, for the strip and the panel's timeline. -->
         <Style x:Key="stepStateText" TargetType="TextBlock" BasedOn="{StaticResource ff.SmallStyle}">
-            <Setter Property="Foreground" Value="{StaticResource ff.MutedBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding State}" Value="Running">
-                    <Setter Property="Foreground" Value="{StaticResource ff.WatchBrush}"/>
+                    <Setter Property="Foreground" Value="{StaticResource ff.WarningTextBrush}"/>
                     <Setter Property="FontWeight" Value="SemiBold"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding State}" Value="Ok">
-                    <Setter Property="Foreground" Value="{StaticResource ff.SuccessBrush}"/>
+                    <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
                     <Setter Property="FontWeight" Value="SemiBold"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding State}" Value="Failed">
-                    <Setter Property="Foreground" Value="{StaticResource ff.ErrorBrush}"/>
+                    <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
                     <Setter Property="FontWeight" Value="SemiBold"/>
                 </DataTrigger>
             </Style.Triggers>
@@ -117,13 +117,13 @@
                         <Setter Property="Background" Value="{DynamicResource MahApps.Brushes.Gray9}"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding PillTone}" Value="Running">
-                                <Setter Property="Background" Value="{StaticResource ff.WatchBrush}"/>
+                                <Setter Property="Background" Value="{StaticResource ff.WarningTextBrush}"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding PillTone}" Value="Ok">
-                                <Setter Property="Background" Value="{StaticResource ff.SuccessBrush}"/>
+                                <Setter Property="Background" Value="{StaticResource ff.SuccessTextBrush}"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding PillTone}" Value="Failed">
-                                <Setter Property="Background" Value="{StaticResource ff.ErrorBrush}"/>
+                                <Setter Property="Background" Value="{StaticResource ff.ErrorTextBrush}"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -196,11 +196,11 @@
                         <TextBlock DockPanel.Dock="Right" Text="{Binding SummaryText}"
                                    Style="{StaticResource ff.BodyStrongStyle}" VerticalAlignment="Center"/>
                         <WrapPanel VerticalAlignment="Center">
-                            <TextBlock Text="Company filter " Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedBrush}"/>
+                            <TextBlock Text="Company filter " Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedTextBrush}"/>
                             <TextBlock Text="{Binding CompanyLabel}" Style="{StaticResource ff.SmallStyle}" FontWeight="SemiBold" Margin="0,0,16,0"/>
-                            <TextBlock Text="YR DB " Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedBrush}"/>
+                            <TextBlock Text="YR DB " Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedTextBrush}"/>
                             <TextBlock Text="{Binding YrDbStatusText}" Style="{StaticResource ff.SmallStyle}" FontWeight="SemiBold" Margin="0,0,16,0"/>
-                            <TextBlock Text="Read " Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedBrush}"/>
+                            <TextBlock Text="Read " Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedTextBrush}"/>
                             <TextBlock Text="{Binding ReadAtText}" Style="{StaticResource ff.SmallStyle}" FontWeight="SemiBold"/>
                         </WrapPanel>
                     </DockPanel>
@@ -216,7 +216,7 @@
                                 <Setter Property="Background" Value="{DynamicResource MahApps.Brushes.Gray9}"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding SourceProblemIsError}" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource ff.ErrorBrush}"/>
+                                        <Setter Property="Background" Value="{StaticResource ff.ErrorTextBrush}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -238,7 +238,7 @@
                     <!-- Universe steps: ticks with no ISIN. Run All's 1 and 3; 9 and 10 always. -->
                     <WrapPanel DockPanel.Dock="Top" Margin="12,2,12,4">
                         <TextBlock Text="Universe steps" Style="{StaticResource ff.SmallStyle}"
-                                   Foreground="{StaticResource ff.MutedBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                   Foreground="{StaticResource ff.MutedTextBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                         <ItemsControl ItemsSource="{Binding UniverseSteps}" VerticalAlignment="Center">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -253,7 +253,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Text="Step 9 waits for every fund; step 10 follows it."
-                                   Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedBrush}"
+                                   Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedTextBrush}"
                                    VerticalAlignment="Center"/>
                     </WrapPanel>
 
@@ -316,6 +316,39 @@
                               GridLinesVisibility="Horizontal"
                               BorderThickness="0"
                               FontSize="12">
+                        <!-- A light, fixed selection tint instead of the Windows accent colour, so the
+                             coloured status text stays readable (AA) on the selected row. -->
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource MahApps.Styles.DataGridCell}">
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource ff.HoverBrush}"/>
+                                        <Setter Property="BorderBrush" Value="{StaticResource ff.HoverBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Text}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource ff.SelectionBrush}"/>
+                                        <Setter Property="BorderBrush" Value="{StaticResource ff.SelectionBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Text}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <!-- Hover gets a lighter tint of the same blue, also replacing the accent colour. -->
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow" BasedOn="{StaticResource MahApps.Styles.DataGridRow}">
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource ff.HoverBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Text}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource ff.SelectionBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Text}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
                         <DataGrid.Columns>
                             <!-- ✱ New, ↑ Changed, ⟳ Processing, ✓ Up to date. -->
                             <DataGridTemplateColumn Width="28" SortMemberPath="SortGroup">
@@ -345,7 +378,7 @@
                                     <Style TargetType="TextBlock">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsNewer}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.InfoBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.InfoTextBrush}"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -357,7 +390,7 @@
                                     <Style TargetType="TextBlock">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding HasLastProcessed}" Value="False">
-                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource ff.MutedTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -392,7 +425,7 @@
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                             <TextBlock Text="{Binding RunLabel}" Style="{StaticResource ff.SmallStyle}"
-                                                       Foreground="{StaticResource ff.MutedBrush}" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                                                       Foreground="{StaticResource ff.MutedTextBrush}" Margin="4,0,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -437,7 +470,7 @@
 
                         <TextBlock Text="Fund" Style="{StaticResource ff.SubheaderStyle}" Margin="12,0,12,2"/>
                         <TextBlock Style="{StaticResource ff.SmallStyle}" FontFamily="Consolas"
-                                   Foreground="{StaticResource ff.MutedBrush}" TextTrimming="CharacterEllipsis"
+                                   Foreground="{StaticResource ff.MutedTextBrush}" TextTrimming="CharacterEllipsis"
                                    Margin="12,0,12,6">
                             <Run Text="{Binding Isin, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding Name, Mode=OneWay}"/>
                         </TextBlock>
@@ -445,7 +478,7 @@
                             <TextBlock Text="{Binding StatusText}" FontSize="14" FontWeight="SemiBold" Margin="0,0,14,0"
                                        Foreground="{Binding Kind, Converter={StaticResource navStatusBrush}}"/>
                             <TextBlock Text="{Binding CompanyName}" Style="{StaticResource ff.SmallStyle}"
-                                       Foreground="{StaticResource ff.MutedBrush}" VerticalAlignment="Center"/>
+                                       Foreground="{StaticResource ff.MutedTextBrush}" VerticalAlignment="Center"/>
                         </WrapPanel>
                         <TextBlock Text="{Binding WhyText}" Style="{StaticResource panelNote}"/>
 
@@ -462,10 +495,10 @@
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Latest NAV" Style="{StaticResource ff.SmallStyle}" Margin="0,1,14,1"/>
                             <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding YrNavDateText}" Style="{StaticResource ff.SmallStyle}" FontWeight="SemiBold" Margin="0,1,14,1"/>
-                            <TextBlock Grid.Row="0" Grid.Column="2" Text="YieldRaccoon DB" Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedBrush}" Margin="0,1"/>
+                            <TextBlock Grid.Row="0" Grid.Column="2" Text="YieldRaccoon DB" Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedTextBrush}" Margin="0,1"/>
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="Last processed" Style="{StaticResource ff.SmallStyle}" Margin="0,1,14,1"/>
                             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LastProcessedText}" Style="{StaticResource ff.SmallStyle}" FontWeight="SemiBold" Margin="0,1,14,1"/>
-                            <TextBlock Grid.Row="1" Grid.Column="2" Text="progress row anchor" Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedBrush}" Margin="0,1"/>
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="progress row anchor" Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedTextBrush}" Margin="0,1"/>
                         </Grid>
 
                         <TextBlock Text="{Binding LastRunText}" Style="{StaticResource panelHeading}"/>
@@ -501,7 +534,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Text="{Binding FailureText}" Style="{StaticResource panelNote}"
-                                   Foreground="{StaticResource ff.ErrorBrush}" FontWeight="SemiBold" Margin="12,6,12,4"/>
+                                   Foreground="{StaticResource ff.ErrorTextBrush}" FontWeight="SemiBold" Margin="12,6,12,4"/>
                     </StackPanel>
                 </ScrollViewer>
             </Border>
