@@ -233,6 +233,113 @@
 
     <!--
         ───────────────────────────────────────────────────────────────
+        Tab headers — content only; the TabItem chrome stays MahApps default.
+        ───────────────────────────────────────────────────────────────
+    -->
+
+    <!--
+        Tab status icon — a Segoe Fluent Icons glyph in front of a pipeline
+        tab label that follows the step's progress. Bind the view model's
+        StatusPip string to Tag (not Text — the style owns Text):
+            "·" not run  → clock      E823, Gray3
+            "⟳" running  → sync       E895, Accent, spinning
+            "✓" done     → checkmark  E73E, success
+            "!" failed   → error      E783, error
+        The icon is always shown, so the tab width stays stable.
+    -->
+    <Style x:Key="ff.TabStatusIconStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Margin" Value="0,0,8,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+        <Setter Property="RenderTransform">
+            <Setter.Value>
+                <RotateTransform Angle="0"/>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Text" Value="&#xE823;"/>
+        <Setter Property="ToolTip" Value="Not run"/>
+        <Setter Property="Foreground" Value="{StaticResource MahApps.Brushes.Gray3}"/>
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="⟳">
+                <Setter Property="Text" Value="&#xE895;"/>
+                <Setter Property="ToolTip" Value="Running"/>
+                <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Accent}"/>
+                <Trigger.EnterActions>
+                    <BeginStoryboard x:Name="TabStatusSpin">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                             From="0" To="360" Duration="0:0:1.2"
+                                             RepeatBehavior="Forever"/>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                    <StopStoryboard BeginStoryboardName="TabStatusSpin"/>
+                </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="Tag" Value="✓">
+                <Setter Property="Text" Value="&#xE73E;"/>
+                <Setter Property="ToolTip" Value="Done"/>
+                <Setter Property="Foreground" Value="{StaticResource ff.SuccessTextBrush}"/>
+            </Trigger>
+            <Trigger Property="Tag" Value="!">
+                <Setter Property="Text" Value="&#xE783;"/>
+                <Setter Property="ToolTip" Value="Failed"/>
+                <Setter Property="Foreground" Value="{StaticResource ff.ErrorTextBrush}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!--
+        Tab icon — a Segoe Fluent Icons glyph in front of a tab label. No
+        Foreground: it inherits MahApps' header state colour from ContentSite.
+    -->
+    <Style x:Key="ff.TabIconStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Margin" Value="0,0,8,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!--
+        Tab header templates — use with a plain string Header:
+            <TabItem Header="1 Data" Tag="{Binding Step1Tab.StatusPip}"
+                     HeaderTemplate="{StaticResource ff.TabStatusHeaderTemplate}">
+        Template content has no logical parent, so it inherits MahApps'
+        header foreground (Gray / MouseOver / Accent when selected) and
+        HeaderFontSize from the TabItem's ContentSite. Don't put elements
+        straight into TabItem.Header — those inherit from the TabItem
+        itself (black, 12px) and miss the state colours.
+    -->
+
+    <!-- Status icon (from the TabItem's Tag = StatusPip) + label -->
+    <DataTemplate x:Key="ff.TabStatusHeaderTemplate">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Tag="{Binding Tag, RelativeSource={RelativeSource AncestorType=TabItem}, FallbackValue='·'}"
+                       Style="{StaticResource ff.TabStatusIconStyle}"/>
+            <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Fixed icon (from the TabItem's Tag = glyph) + label -->
+    <DataTemplate x:Key="ff.TabIconHeaderTemplate">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                       Style="{StaticResource ff.TabIconStyle}"/>
+            <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Pipeline tab strip item: MahApps TabItem at the 16px header size -->
+    <Style x:Key="ff.PipelineTabItemStyle" TargetType="TabItem"
+           BasedOn="{StaticResource MahApps.Styles.TabItem}">
+        <Setter Property="mah:HeaderedControlHelper.HeaderFontSize" Value="16"/>
+    </Style>
+
+    <!--
+        ───────────────────────────────────────────────────────────────
         Splitter — 3px visual width; Gray8 at rest, Accent on hover
         Hit target: 6px via GridSplitter layout
         ───────────────────────────────────────────────────────────────

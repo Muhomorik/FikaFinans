@@ -147,164 +147,93 @@
         </Border>
 
         <!-- ── 11-tab pipeline strip ───────────────────────────────── -->
+        <!-- Plain string headers + shared HeaderTemplates (FikaFinansTheme.xaml), so
+             MahApps' header colours and HeaderFontSize reach the header content.
+             Step tabs pass their StatusPip through Tag to the status icon. -->
         <TabControl SelectedIndex="{Binding SelectedTabIndex}"
+                    ItemContainerStyle="{StaticResource ff.PipelineTabItemStyle}"
                     Background="Transparent"
                     BorderThickness="0">
 
             <!-- 0 · Bank -->
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock x:Name="BankPip" Text="·"
-                                   Foreground="{StaticResource MahApps.Brushes.Gray3}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text=" Bank" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </TabItem.Header>
+            <TabItem Header="Bank">
                 <bankViews:BankView DataContext="{Binding BankTab}"/>
             </TabItem>
 
             <!-- 1 · Data loader -->
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Step1Tab.StatusPip, FallbackValue='·'}"
-                                   Foreground="{StaticResource MahApps.Brushes.Gray3}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text=" 1 Data" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </TabItem.Header>
+            <TabItem Header="1 Data"
+                     Tag="{Binding Step1Tab.StatusPip}"
+                     HeaderTemplate="{StaticResource ff.TabStatusHeaderTemplate}">
                 <stepViews:Step1FundsView DataContext="{Binding Step1Tab}"/>
             </TabItem>
 
             <!-- 2 · Metrics -->
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Step2Tab.StatusPip, FallbackValue='·'}"
-                                   Foreground="{StaticResource MahApps.Brushes.Gray3}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text=" 2 Metrics" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </TabItem.Header>
+            <TabItem Header="2 Metrics"
+                     Tag="{Binding Step2Tab.StatusPip}"
+                     HeaderTemplate="{StaticResource ff.TabStatusHeaderTemplate}">
                 <stepViews:Step2FundsView DataContext="{Binding Step2Tab}"/>
             </TabItem>
 
             <!-- 3 · Macro -->
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Step3Tab.StatusPip, FallbackValue='·'}"
-                                   Foreground="{StaticResource MahApps.Brushes.Gray3}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text=" 3 Macro" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </TabItem.Header>
+            <TabItem Header="3 Macro"
+                     Tag="{Binding Step3Tab.StatusPip}"
+                     HeaderTemplate="{StaticResource ff.TabStatusHeaderTemplate}">
                 <stepViews:Step3FundsView DataContext="{Binding Step3Tab}"/>
             </TabItem>
 
             <!-- 4 · Signal -->
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Step4Tab.StatusPip, FallbackValue='·'}"
-                                   Foreground="{StaticResource MahApps.Brushes.Gray3}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text=" 4 Signal" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </TabItem.Header>
+            <TabItem Header="4 Signal"
+                     Tag="{Binding Step4Tab.StatusPip}"
+                     HeaderTemplate="{StaticResource ff.TabStatusHeaderTemplate}">
                 <stepViews:Step4FundsView DataContext="{Binding Step4Tab}"/>
             </TabItem>
 
             <!-- 5 · Align -->
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Step5Tab.StatusPip, FallbackValue='·'}"
-                                   Foreground="{StaticResource MahApps.Brushes.Gray3}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text=" 5 Align" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </TabItem.Header>
+            <TabItem Header="5 Align"
+                     Tag="{Binding Step5Tab.StatusPip}"
+                     HeaderTemplate="{StaticResource ff.TabStatusHeaderTemplate}">
                 <stepViews:Step5FundsView DataContext="{Binding Step5Tab}"/>
             </TabItem>
 
             <!-- 6 · Catalyst -->
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Step6Tab.StatusPip, FallbackValue='·'}"
-                                   Foreground="{StaticResource MahApps.Brushes.Gray3}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text=" 6 Catalyst" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </TabItem.Header>
+            <TabItem Header="6 Catalyst"
+                     Tag="{Binding Step6Tab.StatusPip}"
+                     HeaderTemplate="{StaticResource ff.TabStatusHeaderTemplate}">
                 <stepViews:Step6FundsView DataContext="{Binding Step6Tab}"/>
             </TabItem>
 
             <!-- 7 · Thesis -->
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Step7Tab.StatusPip, FallbackValue='·'}"
-                                   Foreground="{StaticResource MahApps.Brushes.Gray3}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text=" 7 Thesis" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </TabItem.Header>
+            <TabItem Header="7 Thesis"
+                     Tag="{Binding Step7Tab.StatusPip}"
+                     HeaderTemplate="{StaticResource ff.TabStatusHeaderTemplate}">
                 <stepViews:Step7FundsView DataContext="{Binding Step7Tab}"/>
             </TabItem>
 
             <!-- 8 · Recommend -->
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Step8Tab.StatusPip, FallbackValue='·'}"
-                                   Foreground="{StaticResource MahApps.Brushes.Gray3}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text=" 8 Recommend" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </TabItem.Header>
+            <TabItem Header="8 Recommend"
+                     Tag="{Binding Step8Tab.StatusPip}"
+                     HeaderTemplate="{StaticResource ff.TabStatusHeaderTemplate}">
                 <stepViews:Step8FundsView DataContext="{Binding Step8Tab}"/>
             </TabItem>
 
             <!-- 9 · Universe -->
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Step9Tab.StatusPip, FallbackValue='·'}"
-                                   Foreground="{StaticResource MahApps.Brushes.Gray3}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text=" 9 Universe" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </TabItem.Header>
+            <TabItem Header="9 Universe"
+                     Tag="{Binding Step9Tab.StatusPip}"
+                     HeaderTemplate="{StaticResource ff.TabStatusHeaderTemplate}">
                 <stepViews:Step9FundsView DataContext="{Binding Step9Tab}"/>
             </TabItem>
 
             <!-- 10 · Portfolio -->
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Step10Tab.StatusPip, FallbackValue='·'}"
-                                   Foreground="{StaticResource MahApps.Brushes.Gray3}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text=" 10 Portfolio" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </TabItem.Header>
+            <TabItem Header="10 Portfolio"
+                     Tag="{Binding Step10Tab.StatusPip}"
+                     HeaderTemplate="{StaticResource ff.TabStatusHeaderTemplate}">
                 <stepViews:Step10TradesView DataContext="{Binding Step10Tab}"/>
             </TabItem>
 
             <!-- 11 · NAV Sync (local Queue-Storage front-door simulation) -->
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE895;"
-                                   FontFamily="Segoe Fluent Icons"
-                                   Foreground="{StaticResource MahApps.Brushes.Gray3}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text=" NAV Sync" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </TabItem.Header>
+            <TabItem Header="NAV Sync"
+                     Tag="&#xE895;"
+                     HeaderTemplate="{StaticResource ff.TabIconHeaderTemplate}">
                 <navViews:NavSyncView DataContext="{Binding NavSyncTab}"/>
             </TabItem>
 
