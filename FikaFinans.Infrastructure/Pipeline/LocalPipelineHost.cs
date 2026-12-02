@@ -14,6 +14,8 @@ namespace FikaFinans.Infrastructure.Pipeline;
 /// The local stand-in for the Functions app's trigger bindings: one subscription per Function,
 /// each handing its signal to the same entry point a queue trigger would call. Holds no
 /// pipeline logic — dedup, claims, run ids and barriers all live behind the entry points.
+/// Per-fund steps share <see cref="MaxConcurrentFundSteps"/> slots, standing in for the queue
+/// trigger's concurrency in the cloud.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -47,6 +49,14 @@ public sealed class LocalPipelineHost : IDisposable
     /// </summary>
     public static readonly TimeOnly Step10TimerAt = new(23, 0);
 
+    /// <summary>
+    /// How many per-fund steps (1–8) run at once; the rest wait for a free slot. The core
+    /// count, as <see cref="Parallel.ForEachAsync{TSource}(IEnumerable{TSource}, Func{TSource, CancellationToken, ValueTask})"/>
+    /// uses by default — not a measure of Foundry's quota, just a bound on the burst a Raise
+    /// can start. Calls past the quota are absorbed by the SDK's 429 retry.
+    /// </summary>
+    public static readonly int MaxConcurrentFundSteps = Environment.ProcessorCount;
+
     private readonly ILogger _logger;
     private readonly IScheduler _scheduler;
     private readonly TimeProvider _clock;
@@ -62,6 +72,10 @@ public sealed class LocalPipelineHost : IDisposable
     private readonly IStep08RecommenderEntry _step08;
     private readonly IStep09UniverseEnricherEntry _step09;
     private readonly IStep10PortfolioConstructorEntry _step10;
+
+    // Not disposed: a step still running when the host is disposed releases its slot after.
+    // Without AvailableWaitHandle a SemaphoreSlim holds nothing that needs disposing.
+    private readonly SemaphoreSlim _fundSlots = new(MaxConcurrentFundSteps, MaxConcurrentFundSteps);
 
     private readonly CompositeDisposable _subscriptions = new();
     private CancellationTokenSource _inFlight = new();
@@ -118,7 +132,7 @@ public sealed class LocalPipelineHost : IDisposable
             .Buffer(NavBufferWindow, _scheduler)
             .SelectMany(batch => batch.DistinctBy(s => s.Isin))
             .Subscribe(signal => Dispatch(1, $"fund {signal.Isin.Value}",
-                ct => _frontDoor.HandleAsync(signal, ct))));
+                ct => _frontDoor.HandleAsync(signal, ct), perFund: true)));
 
         // Steps 2–8: one per-fund hop each, the next step's queue trigger.
         On<Step01DoneSignal>(2, s => s.Isin.Value, (s, ct) => _step02.HandleAsync(s, ct));
@@ -151,7 +165,7 @@ public sealed class LocalPipelineHost : IDisposable
             .Subscribe(_ => Dispatch(10, "from the daily timer",
                 ct => _step10.HandleAsync(Step10Trigger.Timer, ct))));
 
-        _logger.Info("Local pipeline host started");
+        _logger.Info("Local pipeline host started, up to {Max} fund steps at once", MaxConcurrentFundSteps);
     }
 
     /// <summary>
@@ -197,25 +211,40 @@ public sealed class LocalPipelineHost : IDisposable
         where TSignal : IPipelineSignal
         => _subscriptions.Add(_pipelineSignals.Signals
             .OfType<TSignal>()
-            .Subscribe(signal => Dispatch(step, $"fund {isin(signal)}", ct => handle(signal, ct))));
+            .Subscribe(signal => Dispatch(step, $"fund {isin(signal)}", ct => handle(signal, ct), perFund: true)));
 
     /// <summary>
     /// Runs one entry point off the Rx callback — a bus publishes inside the previous step's
     /// emit, so running inline would hold that step up.
     /// </summary>
+    /// <param name="perFund">
+    /// Steps 1–8: waits for one of the <see cref="MaxConcurrentFundSteps"/> slots first, so a
+    /// Raise of many funds doesn't hit Foundry all at once. Steps 9 and 10 pass <c>false</c>:
+    /// they're single runs and must not queue behind funds.
+    /// </param>
     /// <remarks>
     /// Nothing is allowed to escape: an entry point rethrows so a queue trigger can retry,
     /// but an exception reaching <c>Subscribe</c> ends the subscription for the session, and
-    /// every later signal would be silently dropped.
+    /// every later signal would be silently dropped. A step waiting for a slot when Stop is
+    /// pressed is cancelled there and never runs.
     /// </remarks>
-    private void Dispatch(int step, string cause, Func<CancellationToken, Task> work)
+    private void Dispatch(int step, string cause, Func<CancellationToken, Task> work, bool perFund = false)
     {
         var ct = Volatile.Read(ref _inFlight).Token;
 
         _ = Task.Run(async () =>
         {
+            var holdsSlot = false;
             try
             {
+                if (perFund)
+                {
+                    if (_fundSlots.CurrentCount == 0)
+                        _logger.Debug("Step {Step} waiting for a free slot, {Cause}", step, cause);
+                    await _fundSlots.WaitAsync(ct).ConfigureAwait(false);
+                    holdsSlot = true;
+                }
+
                 await work(ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
@@ -225,6 +254,10 @@ public sealed class LocalPipelineHost : IDisposable
             catch (Exception ex)
             {
                 _logger.Error(ex, "Step {Step} failed, {Cause}", step, cause);
+            }
+            finally
+            {
+                if (holdsSlot) _fundSlots.Release();
             }
         });
     }

@@ -377,6 +377,126 @@ public sealed class LocalPipelineHostTests
         Assert.That(handed.IsCancellationRequested, Is.False);
     }
 
+    // ── Concurrency cap ─────────────────────────────────────────────────
+
+    /// <summary>
+    /// Step 2 entry whose calls block until <paramref name="release"/> completes. Counts every
+    /// call that started in <paramref name="started"/>; <paramref name="ran"/> records which
+    /// funds got in.
+    /// </summary>
+    private void BlockStep02(Task release, Counter started, ConcurrentQueue<Isin> ran)
+        => _fixture.Freeze<Mock<IStep02MetricsCalculatorEntry>>()
+            .Setup(e => e.HandleAsync(It.IsAny<Step01DoneSignal>(), It.IsAny<CancellationToken>()))
+            .Returns<Step01DoneSignal, CancellationToken>(async (s, _) =>
+            {
+                ran.Enqueue(s.Isin);
+                started.Increment();
+                await release;
+            });
+
+    /// <summary>Publishes one step-1 completion per free slot, so every slot ends up busy.</summary>
+    private void FillAllSlots()
+    {
+        for (var i = 0; i < LocalPipelineHost.MaxConcurrentFundSteps; i++)
+            _pipelineSignals.OnNext(new Step01DoneSignal(FundIsin, Date, RunId));
+    }
+
+    private sealed class Counter
+    {
+        private int _value;
+        public int Value => Volatile.Read(ref _value);
+        public void Increment() => Interlocked.Increment(ref _value);
+
+        /// <summary>Polls until the count reaches <paramref name="target"/>, or times out.</summary>
+        public async Task<bool> ReachesAsync(int target, TimeSpan within)
+        {
+            var until = DateTime.UtcNow + within;
+            while (Value < target)
+            {
+                if (DateTime.UtcNow > until) return false;
+                await Task.Delay(10);
+            }
+            return true;
+        }
+    }
+
+    [Test]
+    public async Task Start_MoreFundStepsThanSlots_RunsAtMostCapAtOnce()
+    {
+        // Arrange
+        var release = NewCapture<bool>();
+        var started = new Counter();
+        BlockStep02(release.Task, started, new ConcurrentQueue<Isin>());
+        using var sut = CreateStarted();
+        var cap = LocalPipelineHost.MaxConcurrentFundSteps;
+
+        // Act — one more than the cap.
+        FillAllSlots();
+        _pipelineSignals.OnNext(new Step01DoneSignal(OtherIsin, Date, RunId));
+        var filled = await started.ReachesAsync(cap, Timeout);
+        await Task.Delay(100); // room for the extra one to (wrongly) start
+        var whileFull = started.Value;
+        release.SetResult(true);
+        var all = await started.ReachesAsync(cap + 1, Timeout);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(filled, Is.True, "the slots never filled");
+            Assert.That(whileFull, Is.EqualTo(cap), "more steps ran than the cap");
+            Assert.That(all, Is.True, "the waiting step never ran after slots freed");
+        });
+    }
+
+    [Test]
+    public async Task CancelInFlight_StepWaitingForSlot_NeverRuns()
+    {
+        // Arrange
+        var release = NewCapture<bool>();
+        var started = new Counter();
+        var ran = new ConcurrentQueue<Isin>();
+        BlockStep02(release.Task, started, ran);
+        using var sut = CreateStarted();
+        FillAllSlots();
+        Assert.That(await started.ReachesAsync(LocalPipelineHost.MaxConcurrentFundSteps, Timeout), Is.True);
+        _pipelineSignals.OnNext(new Step01DoneSignal(OtherIsin, Date, RunId));
+
+        // Act
+        sut.CancelInFlight();
+        release.SetResult(true);
+        await Task.Delay(200);
+
+        // Assert
+        Assert.That(ran, Has.None.EqualTo(OtherIsin));
+    }
+
+    [Test]
+    public async Task Start_AllSlotsBusy_Step10StillRuns()
+    {
+        // Arrange
+        var release = NewCapture<bool>();
+        var started = new Counter();
+        BlockStep02(release.Task, started, new ConcurrentQueue<Isin>());
+        var got = NewCapture<Step10Trigger>();
+        _fixture.Freeze<Mock<IStep10PortfolioConstructorEntry>>()
+            .Setup(e => e.HandleAsync(It.IsAny<Step10Trigger>(), It.IsAny<CancellationToken>()))
+            .Callback<Step10Trigger, CancellationToken>((t, _) => got.TrySetResult(t))
+            .ReturnsAsync(true);
+        using var sut = CreateStarted();
+        FillAllSlots();
+        Assert.That(await started.ReachesAsync(LocalPipelineHost.MaxConcurrentFundSteps, Timeout), Is.True);
+
+        // Act
+        _pipelineSignals.OnNext(new Step09DoneSignal(RunId));
+
+        // Assert
+        try
+        {
+            Assert.That(await got.Task.WaitAsync(Timeout), Is.EqualTo(Step10Trigger.Step09Done));
+        }
+        finally { release.TrySetResult(true); }
+    }
+
     // ── Daily timers ────────────────────────────────────────────────────
 
     [Test]
