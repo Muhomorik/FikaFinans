@@ -196,10 +196,10 @@ public sealed class SqliteIsinProgressRepositoryTests
     }
 
     [Test]
-    public void QueryPartitionStatusAsync_DefaultStepId_Throws()
+    public async Task QueryPartitionStatusAsync_DefaultStepId_Throws()
     {
         // default(StepId) is the one way to hold a step with no column.
-        Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => _sut.QueryPartitionStatusAsync(Partition, default));
     }
 
@@ -220,7 +220,7 @@ public sealed class SqliteIsinProgressRepositoryTests
     }
 
     [Test]
-    public void UpsertBatchAsync_CrossPartitionRow_Throws()
+    public async Task UpsertBatchAsync_CrossPartitionRow_Throws()
     {
         var mixed = new[]
         {
@@ -234,7 +234,7 @@ public sealed class SqliteIsinProgressRepositoryTests
             },
         };
 
-        Assert.ThrowsAsync<InvalidOperationException>(
+        await Assert.ThrowsAsync<InvalidOperationException>(
             () => _sut.UpsertBatchAsync(Partition, mixed));
     }
 
@@ -252,9 +252,9 @@ public sealed class SqliteIsinProgressRepositoryTests
     }
 
     [Test]
-    public void UpsertAsync_NullEntity_Throws()
+    public async Task UpsertAsync_NullEntity_Throws()
     {
-        Assert.ThrowsAsync<ArgumentNullException>(() => _sut.UpsertAsync(null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => _sut.UpsertAsync(null!));
     }
 
     private static IsinProgressEntity MakeEntity(

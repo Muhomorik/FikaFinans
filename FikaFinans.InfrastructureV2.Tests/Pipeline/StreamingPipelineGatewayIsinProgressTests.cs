@@ -219,11 +219,11 @@ public sealed class StreamingPipelineGatewayIsinProgressTests
     }
 
     [Test]
-    public void WriteIsinProgressStep9Async_NullOutput_ThrowsArgumentNullException()
+    public async Task WriteIsinProgressStep9Async_NullOutput_ThrowsArgumentNullException()
     {
         var sut = _fixture.Create<StreamingPipelineGateway>();
 
-        Assert.ThrowsAsync<ArgumentNullException>(
+        await Assert.ThrowsAsync<ArgumentNullException>(
             () => sut.WriteIsinProgressStep9Async(null!, new PipelineRunId(_runId)));
     }
 
@@ -437,23 +437,23 @@ public sealed class StreamingPipelineGatewayIsinProgressTests
     }
 
     [Test]
-    public void LoadUniverseFromIsinProgressAsync_NullTemplate_ThrowsArgumentNullException()
+    public async Task LoadUniverseFromIsinProgressAsync_NullTemplate_ThrowsArgumentNullException()
     {
         var sut = _fixture.Create<StreamingPipelineGateway>();
 
-        Assert.ThrowsAsync<ArgumentNullException>(
+        await Assert.ThrowsAsync<ArgumentNullException>(
             () => sut.LoadUniverseFromIsinProgressAsync(null!, StepId.Recommender));
     }
 
     [Test]
-    public void LoadUniverseFromIsinProgressAsync_UnsupportedStep_ThrowsArgumentOutOfRangeException()
+    public async Task LoadUniverseFromIsinProgressAsync_UnsupportedStep_ThrowsArgumentOutOfRangeException()
     {
         // Only Step 8 / Step 9 are legal sources. Asking for Step 2 should fail
         // loudly rather than return an empty universe.
         var sut = _fixture.Create<StreamingPipelineGateway>();
         var step1 = MakeStep1Output("LU0000000001");
 
-        Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => sut.LoadUniverseFromIsinProgressAsync(step1, StepId.MetricsCalculator));
     }
 

@@ -246,13 +246,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void FailStep01Async_EmptyError_ThrowsArgumentException()
+    public async Task FailStep01Async_EmptyError_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.FailStep01Async(new Isin(FundIsin), string.Empty));
     }
 
@@ -361,13 +361,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void StartStep02Async_EmptyRunId_ThrowsArgumentException()
+    public async Task StartStep02Async_EmptyRunId_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.StartStep02Async(new Isin(FundIsin), new PipelineRunId(string.Empty)));
     }
 
@@ -396,13 +396,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void FailStep02Async_EmptyError_ThrowsArgumentException()
+    public async Task FailStep02Async_EmptyError_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.FailStep02Async(new Isin(FundIsin), string.Empty));
     }
 
@@ -728,13 +728,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void StartStep03Async_EmptyRunId_ThrowsArgumentException()
+    public async Task StartStep03Async_EmptyRunId_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.StartStep03Async(new Isin(FundIsin), new PipelineRunId(string.Empty)));
     }
 
@@ -763,13 +763,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void FailStep03Async_EmptyError_ThrowsArgumentException()
+    public async Task FailStep03Async_EmptyError_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.FailStep03Async(new Isin(FundIsin), string.Empty));
     }
 
@@ -893,13 +893,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void StartStep04Async_EmptyRunId_ThrowsArgumentException()
+    public async Task StartStep04Async_EmptyRunId_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.StartStep04Async(new Isin(FundIsin), new PipelineRunId(string.Empty)));
     }
 
@@ -928,13 +928,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void FailStep04Async_EmptyError_ThrowsArgumentException()
+    public async Task FailStep04Async_EmptyError_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.FailStep04Async(new Isin(FundIsin), string.Empty));
     }
 
@@ -1058,13 +1058,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void StartStep05Async_EmptyRunId_ThrowsArgumentException()
+    public async Task StartStep05Async_EmptyRunId_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.StartStep05Async(new Isin(FundIsin), new PipelineRunId(string.Empty)));
     }
 
@@ -1093,13 +1093,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void FailStep05Async_EmptyError_ThrowsArgumentException()
+    public async Task FailStep05Async_EmptyError_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.FailStep05Async(new Isin(FundIsin), string.Empty));
     }
 
@@ -1223,13 +1223,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void StartStep06Async_EmptyRunId_ThrowsArgumentException()
+    public async Task StartStep06Async_EmptyRunId_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.StartStep06Async(new Isin(FundIsin), new PipelineRunId(string.Empty)));
     }
 
@@ -1258,13 +1258,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void FailStep06Async_EmptyError_ThrowsArgumentException()
+    public async Task FailStep06Async_EmptyError_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.FailStep06Async(new Isin(FundIsin), string.Empty));
     }
 
@@ -1388,13 +1388,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void StartStep07Async_EmptyRunId_ThrowsArgumentException()
+    public async Task StartStep07Async_EmptyRunId_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.StartStep07Async(new Isin(FundIsin), new PipelineRunId(string.Empty)));
     }
 
@@ -1423,13 +1423,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void FailStep07Async_EmptyError_ThrowsArgumentException()
+    public async Task FailStep07Async_EmptyError_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.FailStep07Async(new Isin(FundIsin), string.Empty));
     }
 
@@ -1553,13 +1553,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void StartStep08Async_EmptyRunId_ThrowsArgumentException()
+    public async Task StartStep08Async_EmptyRunId_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.StartStep08Async(new Isin(FundIsin), new PipelineRunId(string.Empty)));
     }
 
@@ -1588,13 +1588,13 @@ public sealed class RepositoryBackedIsinProgressStoreTests
     }
 
     [Test]
-    public void FailStep08Async_EmptyError_ThrowsArgumentException()
+    public async Task FailStep08Async_EmptyError_ThrowsArgumentException()
     {
         // Arrange
         var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             () => sut.FailStep08Async(new Isin(FundIsin), string.Empty));
     }
 

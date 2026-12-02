@@ -167,13 +167,13 @@ public sealed class ThesisValidatorAgentRunInMemoryTests
     }
 
     [Test]
-    public void RunInMemoryAsync_NullFunds_Throws()
+    public async Task RunInMemoryAsync_NullFunds_Throws()
     {
         // Arrange
         var sut = CreateSut();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentNullException>(
+        await Assert.ThrowsAsync<ArgumentNullException>(
             () => sut.RunInMemoryAsync(Family, Week, RunId, null!));
     }
 

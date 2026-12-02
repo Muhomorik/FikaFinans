@@ -89,7 +89,7 @@ public sealed class Step08RecommenderEntryTests
     }
 
     [Test]
-    public void HandleAsync_LoadThrows_FailsWithThatErrorAndRethrows()
+    public async Task HandleAsync_LoadThrows_FailsWithThatErrorAndRethrows()
     {
         // Arrange — step 7 stored no record for the run.
         var boom = new InvalidOperationException("Step 7 stored no record for ISIN LU0000000001 in run run-1.");
@@ -98,7 +98,7 @@ public sealed class Step08RecommenderEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        var thrown = Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         Assert.That(thrown, Is.SameAs(boom));
@@ -108,7 +108,7 @@ public sealed class Step08RecommenderEntryTests
     }
 
     [Test]
-    public void HandleAsync_AgentThrows_FailsAndNeverPersists()
+    public async Task HandleAsync_AgentThrows_FailsAndNeverPersists()
     {
         // Arrange
         var boom = new InvalidOperationException("agent exploded");
@@ -117,7 +117,7 @@ public sealed class Step08RecommenderEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step08.Verify(x => x.FailAsync(Signal, boom, It.IsAny<CancellationToken>()), Times.Once);
@@ -126,7 +126,7 @@ public sealed class Step08RecommenderEntryTests
     }
 
     [Test]
-    public void HandleAsync_PersistThrows_FailsAndNeitherCompletesNorEmits()
+    public async Task HandleAsync_PersistThrows_FailsAndNeitherCompletesNorEmits()
     {
         // Arrange
         var boom = new InvalidOperationException("persist exploded");
@@ -135,7 +135,7 @@ public sealed class Step08RecommenderEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step08.Verify(x => x.FailAsync(Signal, boom, It.IsAny<CancellationToken>()), Times.Once);
@@ -146,7 +146,7 @@ public sealed class Step08RecommenderEntryTests
     }
 
     [Test]
-    public void HandleAsync_CompleteThrows_FailsAndNeverEmits()
+    public async Task HandleAsync_CompleteThrows_FailsAndNeverEmits()
     {
         // Arrange
         var boom = new InvalidOperationException("complete exploded");
@@ -155,7 +155,7 @@ public sealed class Step08RecommenderEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step08.Verify(x => x.FailAsync(Signal, boom, It.IsAny<CancellationToken>()), Times.Once);
@@ -164,7 +164,7 @@ public sealed class Step08RecommenderEntryTests
     }
 
     [Test]
-    public void HandleAsync_EmitThrows_RethrowsWithoutFailingTheCompletedRun()
+    public async Task HandleAsync_EmitThrows_RethrowsWithoutFailingTheCompletedRun()
     {
         // Arrange — the row is complete and no longer this run's; failing it could stamp an
         // error on a finished fund, or on a newer run's row.
@@ -174,7 +174,7 @@ public sealed class Step08RecommenderEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        var thrown = Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         Assert.That(thrown, Is.SameAs(boom));
@@ -184,7 +184,7 @@ public sealed class Step08RecommenderEntryTests
     }
 
     [Test]
-    public void HandleAsync_Cancelled_NeitherCompletesNorFails()
+    public async Task HandleAsync_Cancelled_NeitherCompletesNorFails()
     {
         // Arrange — a shutdown mid store read; the agent itself awaits nothing.
         _step08
@@ -192,7 +192,7 @@ public sealed class Step08RecommenderEntryTests
             .ThrowsAsync(new OperationCanceledException());
 
         // Act
-        Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step08.Verify(x => x.CompleteAsync(

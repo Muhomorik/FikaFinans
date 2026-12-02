@@ -115,12 +115,12 @@ public sealed class FileBackedStep03MacroAnalystPromptsProviderTests
     }
 
     [Test]
-    public void GetPromptsAsync_FileEmpty_ThrowsInvalidDataException()
+    public async Task GetPromptsAsync_FileEmpty_ThrowsInvalidDataException()
     {
         // Arrange
         WritePrompts("system", "   ", "retry");
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().GetPromptsAsync());
+        await Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().GetPromptsAsync());
     }
 }

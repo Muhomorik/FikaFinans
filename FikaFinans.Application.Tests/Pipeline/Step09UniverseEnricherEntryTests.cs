@@ -124,14 +124,14 @@ public sealed class Step09UniverseEnricherEntryTests
     }
 
     [Test]
-    public void HandleAsync_AgentThrows_RethrowsAndNeverPersists()
+    public async Task HandleAsync_AgentThrows_RethrowsAndNeverPersists()
     {
         // Arrange â a bad weights edit, say.
         var boom = new InvalidDataException("weights sum to 0.9");
         _step09.Setup(x => x.RunAgentAsync(It.IsAny<CancellationToken>())).ThrowsAsync(boom);
 
         // Act
-        var thrown = Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().HandleAsync(Step09Trigger.Timer));
+        var thrown = await Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().HandleAsync(Step09Trigger.Timer));
 
         // Assert
         Assert.That(thrown, Is.SameAs(boom));
@@ -140,21 +140,21 @@ public sealed class Step09UniverseEnricherEntryTests
     }
 
     [Test]
-    public void HandleAsync_PersistThrows_RethrowsAndEmitsNothing()
+    public async Task HandleAsync_PersistThrows_RethrowsAndEmitsNothing()
     {
         // Arrange — no done-signal for records that never landed.
         _step09.Setup(x => x.PersistAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("store unreachable"));
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Step09Trigger.Timer));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Step09Trigger.Timer));
 
         // Assert
         _step09.Verify(x => x.EmitDoneAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
-    public void HandleAsync_BarrierThrows_RethrowsAndStartsNoPass()
+    public async Task HandleAsync_BarrierThrows_RethrowsAndStartsNoPass()
     {
         // Arrange
         _barrier
@@ -162,14 +162,14 @@ public sealed class Step09UniverseEnricherEntryTests
             .ThrowsAsync(new InvalidOperationException("YieldRaccoon DB locked"));
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Step09Trigger.Timer));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Step09Trigger.Timer));
 
         // Assert
         _step09.Verify(x => x.BeginPassAsync(It.IsAny<IReadOnlyList<Isin>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
-    public void HandleAsync_Cancelled_Rethrows()
+    public async Task HandleAsync_Cancelled_Rethrows()
     {
         // Arrange â a shutdown mid LLM calls.
         _step09
@@ -177,7 +177,7 @@ public sealed class Step09UniverseEnricherEntryTests
             .ThrowsAsync(new OperationCanceledException());
 
         // Act & Assert
-        Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Step09Trigger.Timer));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Step09Trigger.Timer));
         _step09.Verify(x => x.PersistAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 

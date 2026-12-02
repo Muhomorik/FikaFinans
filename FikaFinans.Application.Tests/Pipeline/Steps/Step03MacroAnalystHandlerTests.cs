@@ -171,7 +171,7 @@ public sealed class Step03MacroAnalystHandlerTests
         await sut.BeginProcessingAsync(Signal);
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadFundAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadFundAsync(Signal));
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e => e.Kind == StepEventKind.Failed)), Times.Once);
     }
 
@@ -186,7 +186,7 @@ public sealed class Step03MacroAnalystHandlerTests
         await sut.BeginProcessingAsync(Signal);
 
         // Act & Assert
-        var ex = Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadFundAsync(Signal));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadFundAsync(Signal));
         Assert.That(ex!.Message, Does.Contain("2026-W23"));
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e => e.Kind == StepEventKind.Failed)), Times.Once);
     }
@@ -314,7 +314,7 @@ public sealed class Step03MacroAnalystHandlerTests
         await sut.LoadFundAsync(Signal);
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.AssembleAgentInputAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.AssembleAgentInputAsync(Signal));
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e => e.Kind == StepEventKind.Failed)), Times.Once);
     }
 
@@ -334,19 +334,19 @@ public sealed class Step03MacroAnalystHandlerTests
         await sut.AssembleAgentInputAsync(Signal);
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync(Signal));
         _contexts.Verify(x => x.SaveAsync(It.IsAny<MacroContext>(), It.IsAny<CancellationToken>()), Times.Never);
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e => e.Kind == StepEventKind.Failed)), Times.Once);
     }
 
     [Test]
-    public void RunAgentAsync_BeforeLoad_ThrowsInvalidOperationException()
+    public async Task RunAgentAsync_BeforeLoad_ThrowsInvalidOperationException()
     {
         // Arrange
         var sut = CreateSut();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync(Signal));
     }
 
     // ── PersistAsync / EmitDoneAsync ──────────────────────────────────
@@ -369,13 +369,13 @@ public sealed class Step03MacroAnalystHandlerTests
     }
 
     [Test]
-    public void PersistAsync_BeforeAgent_ThrowsInvalidOperationException()
+    public async Task PersistAsync_BeforeAgent_ThrowsInvalidOperationException()
     {
         // Arrange
         var sut = CreateSut();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync(Signal));
     }
 
     [Test]
@@ -441,7 +441,7 @@ public sealed class Step03MacroAnalystHandlerTests
         await sut.BeginProcessingAsync(Signal);
 
         // Act & Assert
-        Assert.DoesNotThrowAsync(() => sut.FailAsync(Signal, new InvalidOperationException("boom")));
+        await Assert.DoesNotThrowAsync(() => sut.FailAsync(Signal, new InvalidOperationException("boom")));
     }
 
     // ── FailOrphanedRunsAsync ─────────────────────────────────────────
@@ -625,7 +625,7 @@ public sealed class Step03MacroAnalystHandlerTests
     }
 
     [Test]
-    public void ComputeContextAsync_NoReports_Throws()
+    public async Task ComputeContextAsync_NoReports_Throws()
     {
         // Arrange
         _reports
@@ -633,12 +633,12 @@ public sealed class Step03MacroAnalystHandlerTests
             .ReturnsAsync((WeeklyAnalyticsReports?)null);
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().ComputeContextAsync(Week));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().ComputeContextAsync(Week));
         VerifyAgentNeverCalled();
     }
 
     [Test]
-    public void ComputeContextAsync_EmptyUniverse_Throws()
+    public async Task ComputeContextAsync_EmptyUniverse_Throws()
     {
         // Arrange
         _metadata
@@ -646,7 +646,7 @@ public sealed class Step03MacroAnalystHandlerTests
             .ReturnsAsync([]);
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().ComputeContextAsync(Week));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().ComputeContextAsync(Week));
         VerifyAgentNeverCalled();
     }
 

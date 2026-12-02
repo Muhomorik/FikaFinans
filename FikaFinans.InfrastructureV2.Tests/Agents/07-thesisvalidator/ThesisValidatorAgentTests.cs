@@ -521,9 +521,9 @@ public sealed class ThesisValidatorAgentTests
     }
 
     [Test]
-    public void ProcessFundAsync_NullFund_Throws()
+    public async Task ProcessFundAsync_NullFund_Throws()
     {
-        Assert.ThrowsAsync<ArgumentNullException>(
+        await Assert.ThrowsAsync<ArgumentNullException>(
             async () => await _sut.ProcessFundAsync(null!));
     }
 

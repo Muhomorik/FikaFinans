@@ -221,72 +221,72 @@ public sealed class LocalRxPipelineSignalBusTests
     }
 
     [Test]
-    public void PublishAsync_NullStep02Done_ThrowsArgumentNullException()
+    public async Task PublishAsync_NullStep02Done_ThrowsArgumentNullException()
     {
         // Arrange
         using var sut = _fixture.Create<LocalRxPipelineSignalBus>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step02DoneSignal)null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step02DoneSignal)null!));
     }
 
     [Test]
-    public void PublishAsync_NullStep03Done_ThrowsArgumentNullException()
+    public async Task PublishAsync_NullStep03Done_ThrowsArgumentNullException()
     {
         // Arrange
         using var sut = _fixture.Create<LocalRxPipelineSignalBus>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step03DoneSignal)null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step03DoneSignal)null!));
     }
 
     [Test]
-    public void PublishAsync_NullStep04Done_ThrowsArgumentNullException()
+    public async Task PublishAsync_NullStep04Done_ThrowsArgumentNullException()
     {
         // Arrange
         using var sut = _fixture.Create<LocalRxPipelineSignalBus>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step04DoneSignal)null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step04DoneSignal)null!));
     }
 
     [Test]
-    public void PublishAsync_NullStep05Done_ThrowsArgumentNullException()
+    public async Task PublishAsync_NullStep05Done_ThrowsArgumentNullException()
     {
         // Arrange
         using var sut = _fixture.Create<LocalRxPipelineSignalBus>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step05DoneSignal)null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step05DoneSignal)null!));
     }
 
     [Test]
-    public void PublishAsync_NullStep06Done_ThrowsArgumentNullException()
+    public async Task PublishAsync_NullStep06Done_ThrowsArgumentNullException()
     {
         // Arrange
         using var sut = _fixture.Create<LocalRxPipelineSignalBus>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step06DoneSignal)null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step06DoneSignal)null!));
     }
 
     [Test]
-    public void PublishAsync_NullStep07Done_ThrowsArgumentNullException()
+    public async Task PublishAsync_NullStep07Done_ThrowsArgumentNullException()
     {
         // Arrange
         using var sut = _fixture.Create<LocalRxPipelineSignalBus>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step07DoneSignal)null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step07DoneSignal)null!));
     }
 
     [Test]
-    public void PublishAsync_NullStep08Done_ThrowsArgumentNullException()
+    public async Task PublishAsync_NullStep08Done_ThrowsArgumentNullException()
     {
         // Arrange
         using var sut = _fixture.Create<LocalRxPipelineSignalBus>();
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step08DoneSignal)null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync((Step08DoneSignal)null!));
     }
 }

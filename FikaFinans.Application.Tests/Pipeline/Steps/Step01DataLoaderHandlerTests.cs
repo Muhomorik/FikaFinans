@@ -100,7 +100,7 @@ public sealed class Step01DataLoaderHandlerTests
         await sut.BeginProcessingAsync(Signal);
 
         // Act & Assert
-        Assert.DoesNotThrowAsync(() => sut.FailAsync(Signal, new InvalidOperationException("persist exploded")));
+        await Assert.DoesNotThrowAsync(() => sut.FailAsync(Signal, new InvalidOperationException("persist exploded")));
     }
 
     // ── FailOrphanedRunsAsync ─────────────────────────────────────────
@@ -231,14 +231,14 @@ public sealed class Step01DataLoaderHandlerTests
     }
 
     [Test]
-    public void ComputeOutputAsync_NoFundMatchesCompany_ThrowsInvalidOperationException()
+    public async Task ComputeOutputAsync_NoFundMatchesCompany_ThrowsInvalidOperationException()
     {
         // Arrange
         ArrangeUniverse(new FundNavInfo(new Isin("LU0000000023"), NewestNav, "OtherCo"));
         var sut = CreateSut();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.ComputeOutputAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.ComputeOutputAsync());
     }
 
     [Test]

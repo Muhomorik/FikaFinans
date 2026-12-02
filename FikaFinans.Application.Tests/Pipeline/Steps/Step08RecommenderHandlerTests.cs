@@ -165,7 +165,7 @@ public sealed class Step08RecommenderHandlerTests
         await sut.BeginProcessingAsync(Signal);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadFundAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadFundAsync(Signal));
 
         // Assert
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e =>
@@ -183,7 +183,7 @@ public sealed class Step08RecommenderHandlerTests
         await sut.BeginProcessingAsync(Signal);
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadFundAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadFundAsync(Signal));
     }
 
     [Test]
@@ -274,7 +274,7 @@ public sealed class Step08RecommenderHandlerTests
         await sut.LoadFundAsync(Signal);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync(Signal));
 
         // Assert
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e =>
@@ -282,13 +282,13 @@ public sealed class Step08RecommenderHandlerTests
     }
 
     [Test]
-    public void RunAgentAsync_BeforeLoad_ThrowsInvalidOperationException()
+    public async Task RunAgentAsync_BeforeLoad_ThrowsInvalidOperationException()
     {
         // Arrange
         var sut = CreateSut();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync(Signal));
     }
 
     // ── PersistAsync ──────────────────────────────────────────────────
@@ -320,7 +320,7 @@ public sealed class Step08RecommenderHandlerTests
         await sut.BeginProcessingAsync(Signal);
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync(Signal));
     }
 
     [Test]
@@ -336,7 +336,7 @@ public sealed class Step08RecommenderHandlerTests
         await RunThroughAgentAsync(sut);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync(Signal));
 
         // Assert
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e =>
@@ -381,7 +381,7 @@ public sealed class Step08RecommenderHandlerTests
         await sut.CompleteAsync(Signal);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.EmitDoneAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.EmitDoneAsync(Signal));
 
         // Assert
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e =>
@@ -410,13 +410,13 @@ public sealed class Step08RecommenderHandlerTests
     }
 
     [Test]
-    public void CompleteAsync_BeforeStart_ThrowsInvalidOperationException()
+    public async Task CompleteAsync_BeforeStart_ThrowsInvalidOperationException()
     {
         // Arrange — completing a row this run never held would free another run's fund.
         var sut = CreateSut();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.CompleteAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.CompleteAsync(Signal));
     }
 
     [Test]
@@ -430,7 +430,7 @@ public sealed class Step08RecommenderHandlerTests
         await sut.BeginProcessingAsync(Signal);
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.CompleteAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.CompleteAsync(Signal));
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e =>
             e.Step == StepId.Recommender && e.Kind == StepEventKind.Failed)), Times.Once);
     }
@@ -481,7 +481,7 @@ public sealed class Step08RecommenderHandlerTests
         await sut.BeginProcessingAsync(Signal);
 
         // Act & Assert
-        Assert.DoesNotThrowAsync(() => sut.FailAsync(Signal, new InvalidOperationException("boom")));
+        await Assert.DoesNotThrowAsync(() => sut.FailAsync(Signal, new InvalidOperationException("boom")));
     }
 
     // ── ReadOutputAsync ───────────────────────────────────────────────
@@ -636,7 +636,7 @@ public sealed class Step08RecommenderHandlerTests
     }
 
     [Test]
-    public void ComputeOutputAsync_NoStep07Output_ThrowsInvalidOperationException()
+    public async Task ComputeOutputAsync_NoStep07Output_ThrowsInvalidOperationException()
     {
         // Arrange
         _progress
@@ -645,7 +645,7 @@ public sealed class Step08RecommenderHandlerTests
         var sut = CreateSut();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.ComputeOutputAsync(Signal.RunId, Week));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.ComputeOutputAsync(Signal.RunId, Week));
     }
 
     [Test]

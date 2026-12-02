@@ -139,13 +139,13 @@ public sealed class Step09UniverseEnricherHandlerTests
     }
 
     [Test]
-    public void LoadUniverseAsync_BeforeBegin_ThrowsInvalidOperationException()
+    public async Task LoadUniverseAsync_BeforeBegin_ThrowsInvalidOperationException()
     {
         // Arrange
         var sut = CreateSut();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadUniverseAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadUniverseAsync());
     }
 
     [Test]
@@ -159,7 +159,7 @@ public sealed class Step09UniverseEnricherHandlerTests
         await sut.BeginPassAsync(Universe);
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadUniverseAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadUniverseAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e =>
             e.Kind == StepEventKind.Failed && e.Message == "store unreachable")), Times.Once);
     }
@@ -178,7 +178,7 @@ public sealed class Step09UniverseEnricherHandlerTests
         await sut.LoadUniverseAsync();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidDataException>(() => sut.AssembleAgentInputAsync());
+        await Assert.ThrowsAsync<InvalidDataException>(() => sut.AssembleAgentInputAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e => e.Kind == StepEventKind.Failed)), Times.Once);
     }
 
@@ -206,7 +206,7 @@ public sealed class Step09UniverseEnricherHandlerTests
         await sut.BeginPassAsync(Universe);
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync());
     }
 
     [Test]
@@ -218,7 +218,7 @@ public sealed class Step09UniverseEnricherHandlerTests
         await sut.LoadUniverseAsync();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync());
     }
 
     [Test]
@@ -236,7 +236,7 @@ public sealed class Step09UniverseEnricherHandlerTests
         await sut.AssembleAgentInputAsync();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidDataException>(() => sut.RunAgentAsync());
+        await Assert.ThrowsAsync<InvalidDataException>(() => sut.RunAgentAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e =>
             e.Kind == StepEventKind.Failed && e.Message == "weights sum to 0.9")), Times.Once);
     }
@@ -256,7 +256,7 @@ public sealed class Step09UniverseEnricherHandlerTests
         await sut.AssembleAgentInputAsync();
 
         // Act & Assert
-        Assert.ThrowsAsync<OperationCanceledException>(() => sut.RunAgentAsync());
+        await Assert.ThrowsAsync<OperationCanceledException>(() => sut.RunAgentAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e => e.Kind == StepEventKind.Failed)), Times.Never);
     }
 
@@ -292,7 +292,7 @@ public sealed class Step09UniverseEnricherHandlerTests
         await RunThroughAgentAsync(sut);
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e => e.Kind == StepEventKind.Failed)), Times.Once);
     }
 
@@ -304,7 +304,7 @@ public sealed class Step09UniverseEnricherHandlerTests
         await sut.BeginPassAsync(Universe);
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync());
     }
 
     // ── EmitDoneAsync ─────────────────────────────────────────────────
@@ -335,10 +335,10 @@ public sealed class Step09UniverseEnricherHandlerTests
             .ThrowsAsync(new InvalidOperationException("store unreachable"));
         var sut = CreateSut();
         await RunThroughAgentAsync(sut);
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync());
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.EmitDoneAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.EmitDoneAsync());
         signals.Verify(x => x.PublishAsync(It.IsAny<Step09DoneSignal>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -355,7 +355,7 @@ public sealed class Step09UniverseEnricherHandlerTests
         await sut.PersistAsync();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.EmitDoneAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.EmitDoneAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e => e.Kind == StepEventKind.Failed)), Times.Never);
     }
 
@@ -455,7 +455,7 @@ public sealed class Step09UniverseEnricherHandlerTests
     }
 
     [Test]
-    public void ComputeOutputAsync_NoStep8Records_ThrowsInvalidOperationException()
+    public async Task ComputeOutputAsync_NoStep8Records_ThrowsInvalidOperationException()
     {
         // Arrange
         _progress
@@ -464,7 +464,7 @@ public sealed class Step09UniverseEnricherHandlerTests
         var sut = CreateSut();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.ComputeOutputAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.ComputeOutputAsync());
     }
 
     // ────────────────────────── helpers ──────────────────────────

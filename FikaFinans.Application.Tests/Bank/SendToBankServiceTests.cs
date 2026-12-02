@@ -220,9 +220,9 @@ public sealed class SendToBankServiceTests
     }
 
     [Test]
-    public void SubmitAsync_NullTrades_Throws()
+    public async Task SubmitAsync_NullTrades_Throws()
     {
-        Assert.ThrowsAsync<ArgumentNullException>(() => _sut.SubmitAsync(null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => _sut.SubmitAsync(null!));
     }
 
     private static TradesOutput MakeTrades(params Trade[] trades) => new()

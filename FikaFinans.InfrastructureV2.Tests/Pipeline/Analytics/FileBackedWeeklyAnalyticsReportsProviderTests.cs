@@ -143,24 +143,24 @@ public sealed class FileBackedWeeklyAnalyticsReportsProviderTests
     }
 
     [Test]
-    public void GetLatestAsync_MalformedJson_ThrowsInvalidDataException()
+    public async Task GetLatestAsync_MalformedJson_ThrowsInvalidDataException()
     {
         // Arrange
         CopyFixtureReports();
         File.WriteAllText(_substitutionChainPath, "{ not json");
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().GetLatestAsync(FixtureWeek));
+        await Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().GetLatestAsync(FixtureWeek));
     }
 
     [Test]
-    public void GetLatestAsync_JsonNull_ThrowsInvalidDataException()
+    public async Task GetLatestAsync_JsonNull_ThrowsInvalidDataException()
     {
         // Arrange
         CopyFixtureReports();
         File.WriteAllText(_weeklySummaryPath, "null");
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().GetLatestAsync(FixtureWeek));
+        await Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().GetLatestAsync(FixtureWeek));
     }
 }

@@ -85,7 +85,7 @@ public sealed class Step04SignalScorerEntryTests
     }
 
     [Test]
-    public void HandleAsync_LoadThrows_FailsWithThatErrorAndRethrows()
+    public async Task HandleAsync_LoadThrows_FailsWithThatErrorAndRethrows()
     {
         // Arrange — step 3 stored no record for the run.
         var boom = new InvalidOperationException("Step 3 stored no record");
@@ -94,7 +94,7 @@ public sealed class Step04SignalScorerEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        var thrown = Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         Assert.That(thrown, Is.SameAs(boom));
@@ -104,7 +104,7 @@ public sealed class Step04SignalScorerEntryTests
     }
 
     [Test]
-    public void HandleAsync_AssembleThrows_FailsAndNeverRunsAgent()
+    public async Task HandleAsync_AssembleThrows_FailsAndNeverRunsAgent()
     {
         // Arrange — a broken edit of the config file.
         var boom = new InvalidDataException("Step 4 config is not valid JSON");
@@ -113,7 +113,7 @@ public sealed class Step04SignalScorerEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step04.Verify(x => x.FailAsync(Signal, boom, It.IsAny<CancellationToken>()), Times.Once);
@@ -122,7 +122,7 @@ public sealed class Step04SignalScorerEntryTests
     }
 
     [Test]
-    public void HandleAsync_PersistThrows_FailsAndNeverEmits()
+    public async Task HandleAsync_PersistThrows_FailsAndNeverEmits()
     {
         // Arrange
         var boom = new InvalidOperationException("persist exploded");
@@ -131,7 +131,7 @@ public sealed class Step04SignalScorerEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step04.Verify(x => x.FailAsync(Signal, boom, It.IsAny<CancellationToken>()), Times.Once);
@@ -140,7 +140,7 @@ public sealed class Step04SignalScorerEntryTests
     }
 
     [Test]
-    public void HandleAsync_Cancelled_NeitherEmitsNorFails()
+    public async Task HandleAsync_Cancelled_NeitherEmitsNorFails()
     {
         // Arrange
         _step04
@@ -148,7 +148,7 @@ public sealed class Step04SignalScorerEntryTests
             .ThrowsAsync(new OperationCanceledException());
 
         // Act
-        Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step04.Verify(x => x.EmitDoneAsync(

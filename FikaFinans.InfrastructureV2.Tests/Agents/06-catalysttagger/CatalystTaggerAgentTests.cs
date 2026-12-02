@@ -437,17 +437,17 @@ public sealed class CatalystTaggerAgentTests
     }
 
     [Test]
-    public void ProcessFundAsync_NullFund_Throws()
+    public async Task ProcessFundAsync_NullFund_Throws()
     {
-        Assert.ThrowsAsync<ArgumentNullException>(
+        await Assert.ThrowsAsync<ArgumentNullException>(
             async () => await _sut.ProcessFundAsync(null!, Array.Empty<Catalyst>()));
     }
 
     [Test]
-    public void ProcessFundAsync_NullCatalysts_Throws()
+    public async Task ProcessFundAsync_NullCatalysts_Throws()
     {
         var fund = MakeFund("LU2004", category: "Globalfond", name: "X");
-        Assert.ThrowsAsync<ArgumentNullException>(
+        await Assert.ThrowsAsync<ArgumentNullException>(
             async () => await _sut.ProcessFundAsync(fund, null!));
     }
 

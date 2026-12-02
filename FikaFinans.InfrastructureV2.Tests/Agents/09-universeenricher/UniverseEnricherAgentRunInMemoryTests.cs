@@ -107,13 +107,13 @@ public sealed class UniverseEnricherAgentRunInMemoryTests
     }
 
     [Test]
-    public void RunInMemoryAsync_ConfigWeightsNotSummingToOne_ThrowsInvalidDataException()
+    public async Task RunInMemoryAsync_ConfigWeightsNotSummingToOne_ThrowsInvalidDataException()
     {
         // Arrange — the weights check stays in the agent, so a bad edit fails the run.
         var config = new UniverseEnricherConfig { Weights = new ConvictionWeights { SignalStrength = 0.90m } };
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().RunInMemoryAsync(
+        await Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().RunInMemoryAsync(
             Family, Week, RunId, [MakeFund("LU9008", Recommendation.MomentumEntry)], config));
     }
 
@@ -196,18 +196,18 @@ public sealed class UniverseEnricherAgentRunInMemoryTests
     }
 
     [Test]
-    public void RunInMemoryAsync_NullFunds_Throws()
+    public async Task RunInMemoryAsync_NullFunds_Throws()
     {
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentNullException>(() => CreateSut().RunInMemoryAsync(
+        await Assert.ThrowsAsync<ArgumentNullException>(() => CreateSut().RunInMemoryAsync(
             Family, Week, RunId, null!, UniverseEnricherConfig.Default));
     }
 
     [Test]
-    public void RunInMemoryAsync_NullConfig_Throws()
+    public async Task RunInMemoryAsync_NullConfig_Throws()
     {
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentNullException>(() => CreateSut().RunInMemoryAsync(
+        await Assert.ThrowsAsync<ArgumentNullException>(() => CreateSut().RunInMemoryAsync(
             Family, Week, RunId, Array.Empty<FundRecord>(), null!));
     }
 

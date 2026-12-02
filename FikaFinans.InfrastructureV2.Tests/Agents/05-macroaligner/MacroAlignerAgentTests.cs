@@ -552,17 +552,17 @@ public sealed class MacroAlignerAgentTests
     }
 
     [Test]
-    public void ProcessFundAsync_NullFund_Throws()
+    public async Task ProcessFundAsync_NullFund_Throws()
     {
-        Assert.ThrowsAsync<ArgumentNullException>(
+        await Assert.ThrowsAsync<ArgumentNullException>(
             async () => await _sut.ProcessFundAsync(null!, Array.Empty<RotationTheme>()));
     }
 
     [Test]
-    public void ProcessFundAsync_NullThemes_Throws()
+    public async Task ProcessFundAsync_NullThemes_Throws()
     {
         var fund = MakeFund("LU2004", category: "Globalfond", signal: SignalLabel.Strength);
-        Assert.ThrowsAsync<ArgumentNullException>(
+        await Assert.ThrowsAsync<ArgumentNullException>(
             async () => await _sut.ProcessFundAsync(fund, null!));
     }
 

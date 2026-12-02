@@ -194,13 +194,13 @@ public sealed class Step10PortfolioConstructorHandlerTests
     }
 
     [Test]
-    public void LoadUniverseAsync_BeforeBegin_ThrowsInvalidOperationException()
+    public async Task LoadUniverseAsync_BeforeBegin_ThrowsInvalidOperationException()
     {
         // Arrange
         var sut = CreateSut();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadUniverseAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadUniverseAsync());
     }
 
     [Test]
@@ -214,7 +214,7 @@ public sealed class Step10PortfolioConstructorHandlerTests
         await sut.BeginRunAsync();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidDataException>(() => sut.LoadUniverseAsync());
+        await Assert.ThrowsAsync<InvalidDataException>(() => sut.LoadUniverseAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e =>
             e.Step == StepId.PortfolioConstructor && e.Kind == StepEventKind.Failed && e.Message == "bad row")), Times.Once);
     }
@@ -241,13 +241,13 @@ public sealed class Step10PortfolioConstructorHandlerTests
     }
 
     [Test]
-    public void AssembleAgentInputAsync_BeforeLoad_ThrowsInvalidOperationException()
+    public async Task AssembleAgentInputAsync_BeforeLoad_ThrowsInvalidOperationException()
     {
         // Arrange
         var sut = CreateSut();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.AssembleAgentInputAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.AssembleAgentInputAsync());
     }
 
     [Test]
@@ -262,7 +262,7 @@ public sealed class Step10PortfolioConstructorHandlerTests
         await sut.LoadUniverseAsync();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidDataException>(() => sut.AssembleAgentInputAsync());
+        await Assert.ThrowsAsync<InvalidDataException>(() => sut.AssembleAgentInputAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e =>
             e.Step == StepId.PortfolioConstructor && e.Kind == StepEventKind.Failed)), Times.Once);
     }
@@ -279,7 +279,7 @@ public sealed class Step10PortfolioConstructorHandlerTests
         await sut.LoadUniverseAsync();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.AssembleAgentInputAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.AssembleAgentInputAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e =>
             e.Step == StepId.PortfolioConstructor && e.Kind == StepEventKind.Failed)), Times.Once);
     }
@@ -327,7 +327,7 @@ public sealed class Step10PortfolioConstructorHandlerTests
         await sut.LoadUniverseAsync();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.RunAgentAsync());
     }
 
     [Test]
@@ -345,7 +345,7 @@ public sealed class Step10PortfolioConstructorHandlerTests
         await sut.AssembleAgentInputAsync();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidDataException>(() => sut.RunAgentAsync());
+        await Assert.ThrowsAsync<InvalidDataException>(() => sut.RunAgentAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e =>
             e.Step == StepId.PortfolioConstructor && e.Kind == StepEventKind.Failed)), Times.Once);
     }
@@ -383,7 +383,7 @@ public sealed class Step10PortfolioConstructorHandlerTests
         await RunThroughAgentAsync(sut);
 
         // Act & Assert
-        Assert.ThrowsAsync<IOException>(() => sut.PersistAsync());
+        await Assert.ThrowsAsync<IOException>(() => sut.PersistAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e =>
             e.Step == StepId.PortfolioConstructor && e.Kind == StepEventKind.Failed)), Times.Once);
     }
@@ -399,7 +399,7 @@ public sealed class Step10PortfolioConstructorHandlerTests
         await RunThroughAgentAsync(sut);
 
         // Act & Assert
-        Assert.ThrowsAsync<OperationCanceledException>(() => sut.PersistAsync());
+        await Assert.ThrowsAsync<OperationCanceledException>(() => sut.PersistAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e => e.Kind == StepEventKind.Failed)), Times.Never);
     }
 
@@ -411,7 +411,7 @@ public sealed class Step10PortfolioConstructorHandlerTests
         await sut.BeginRunAsync();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.PersistAsync());
     }
 
     // ── EmitDoneAsync ─────────────────────────────────────────────────
@@ -442,10 +442,10 @@ public sealed class Step10PortfolioConstructorHandlerTests
             .ThrowsAsync(new IOException("disk full"));
         var sut = CreateSut();
         await RunThroughAgentAsync(sut);
-        Assert.ThrowsAsync<IOException>(() => sut.PersistAsync());
+        await Assert.ThrowsAsync<IOException>(() => sut.PersistAsync());
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.EmitDoneAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.EmitDoneAsync());
         signals.Verify(x => x.PublishAsync(It.IsAny<Step10DoneSignal>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -461,7 +461,7 @@ public sealed class Step10PortfolioConstructorHandlerTests
         await sut.PersistAsync();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.EmitDoneAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.EmitDoneAsync());
         _stepEvents.Verify(x => x.Publish(It.Is<StepEvent>(e => e.Kind == StepEventKind.Failed)), Times.Never);
     }
 
@@ -536,7 +536,7 @@ public sealed class Step10PortfolioConstructorHandlerTests
     }
 
     [Test]
-    public void ComputeOutputAsync_NoStep9Records_ThrowsInvalidOperationException()
+    public async Task ComputeOutputAsync_NoStep9Records_ThrowsInvalidOperationException()
     {
         // Arrange
         _progress
@@ -545,7 +545,7 @@ public sealed class Step10PortfolioConstructorHandlerTests
         var sut = CreateSut();
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidOperationException>(() => sut.ComputeOutputAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sut.ComputeOutputAsync());
     }
 
     private static FundRecord MakeFund(string isin) => new()

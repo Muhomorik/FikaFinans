@@ -257,10 +257,10 @@ public sealed class Step10PortfolioReaderTests
     }
 
     [Test]
-    public void ReadAsync_NullRecords_Throws()
+    public async Task ReadAsync_NullRecords_Throws()
     {
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentNullException>(() => CreateSut().ReadAsync(null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => CreateSut().ReadAsync(null!));
     }
 
     private static FundRecord MakeFund(

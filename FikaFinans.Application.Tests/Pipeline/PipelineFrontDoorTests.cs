@@ -75,7 +75,7 @@ public sealed class PipelineFrontDoorTests
     }
 
     [Test]
-    public void HandleAsync_PhaseThrows_FailsWithThatErrorAndRethrows()
+    public async Task HandleAsync_PhaseThrows_FailsWithThatErrorAndRethrows()
     {
         // Arrange
         var boom = new InvalidOperationException("persist exploded");
@@ -84,7 +84,7 @@ public sealed class PipelineFrontDoorTests
             .ThrowsAsync(boom);
 
         // Act
-        var thrown = Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         Assert.Multiple(() =>
@@ -97,7 +97,7 @@ public sealed class PipelineFrontDoorTests
     }
 
     [Test]
-    public void HandleAsync_EmitThrows_FailsWithThatErrorAndRethrows()
+    public async Task HandleAsync_EmitThrows_FailsWithThatErrorAndRethrows()
     {
         // Arrange — the output is stored but step 2 was never told, so nothing will
         // complete the run; step 1 must free the row itself.
@@ -107,7 +107,7 @@ public sealed class PipelineFrontDoorTests
             .ThrowsAsync(boom);
 
         // Act
-        var thrown = Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         Assert.Multiple(() =>
@@ -118,7 +118,7 @@ public sealed class PipelineFrontDoorTests
     }
 
     [Test]
-    public void HandleAsync_Cancelled_DoesNotFail()
+    public async Task HandleAsync_Cancelled_DoesNotFail()
     {
         // Arrange
         _step01
@@ -126,7 +126,7 @@ public sealed class PipelineFrontDoorTests
             .ThrowsAsync(new OperationCanceledException());
 
         // Act
-        Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step01.Verify(x => x.FailAsync(

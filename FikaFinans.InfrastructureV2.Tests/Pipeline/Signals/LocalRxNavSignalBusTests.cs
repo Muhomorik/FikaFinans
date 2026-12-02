@@ -65,11 +65,11 @@ public sealed class LocalRxNavSignalBusTests
     }
 
     [Test]
-    public void PublishAsync_NullSignals_ThrowsArgumentNullException()
+    public async Task PublishAsync_NullSignals_ThrowsArgumentNullException()
     {
         using var sut = _fixture.Create<LocalRxNavSignalBus>();
 
-        Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync(null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => sut.PublishAsync(null!));
     }
 
     [Test]

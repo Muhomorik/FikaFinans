@@ -85,7 +85,7 @@ public sealed class Step03MacroAnalystEntryTests
     }
 
     [Test]
-    public void HandleAsync_LoadThrows_FailsWithThatErrorAndRethrows()
+    public async Task HandleAsync_LoadThrows_FailsWithThatErrorAndRethrows()
     {
         // Arrange — the "no reports and nothing stored" case.
         var boom = new InvalidOperationException("No analytics reports for 2026-W23");
@@ -94,7 +94,7 @@ public sealed class Step03MacroAnalystEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        var thrown = Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         Assert.That(thrown, Is.SameAs(boom));
@@ -104,7 +104,7 @@ public sealed class Step03MacroAnalystEntryTests
     }
 
     [Test]
-    public void HandleAsync_AgentThrows_FailsAndNeverPersists()
+    public async Task HandleAsync_AgentThrows_FailsAndNeverPersists()
     {
         // Arrange — the LLM is down, or its answer stayed invalid after the retry.
         var boom = new InvalidOperationException("LLM returned invalid response after retry");
@@ -113,7 +113,7 @@ public sealed class Step03MacroAnalystEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step03.Verify(x => x.FailAsync(Signal, boom, It.IsAny<CancellationToken>()), Times.Once);
@@ -122,7 +122,7 @@ public sealed class Step03MacroAnalystEntryTests
     }
 
     [Test]
-    public void HandleAsync_PersistThrows_FailsAndNeverEmits()
+    public async Task HandleAsync_PersistThrows_FailsAndNeverEmits()
     {
         // Arrange
         var boom = new InvalidOperationException("persist exploded");
@@ -131,7 +131,7 @@ public sealed class Step03MacroAnalystEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step03.Verify(x => x.FailAsync(Signal, boom, It.IsAny<CancellationToken>()), Times.Once);
@@ -140,7 +140,7 @@ public sealed class Step03MacroAnalystEntryTests
     }
 
     [Test]
-    public void HandleAsync_Cancelled_DoesNotFail()
+    public async Task HandleAsync_Cancelled_DoesNotFail()
     {
         // Arrange
         _step03
@@ -148,7 +148,7 @@ public sealed class Step03MacroAnalystEntryTests
             .ThrowsAsync(new OperationCanceledException());
 
         // Act
-        Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step03.Verify(x => x.FailAsync(

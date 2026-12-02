@@ -263,7 +263,7 @@ public sealed class MacroAnalystAgentRunInMemoryTests
     }
 
     [Test]
-    public void RunInMemoryAsync_RetryAlsoFails_Throws()
+    public async Task RunInMemoryAsync_RetryAlsoFails_Throws()
     {
         // Arrange
         var summary = MakeSummary();
@@ -273,7 +273,7 @@ public sealed class MacroAnalystAgentRunInMemoryTests
         SetupLlm("{ this is not json at all");
 
         // Act + Assert
-        Assert.ThrowsAsync<MacroAnalystValidationException>(
+        await Assert.ThrowsAsync<MacroAnalystValidationException>(
             async () => await _sut.RunInMemoryAsync(summary, chain, targets, dl, Week, Prompts));
     }
 

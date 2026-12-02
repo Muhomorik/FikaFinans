@@ -90,7 +90,7 @@ public sealed class Step02MetricsCalculatorEntryTests
     }
 
     [Test]
-    public void HandleAsync_LoadThrows_FailsWithThatErrorAndRethrows()
+    public async Task HandleAsync_LoadThrows_FailsWithThatErrorAndRethrows()
     {
         // Arrange — the "step 1 stored no record" case.
         var boom = new InvalidOperationException("no step 1 record");
@@ -99,7 +99,7 @@ public sealed class Step02MetricsCalculatorEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        var thrown = Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         Assert.Multiple(() =>
@@ -112,7 +112,7 @@ public sealed class Step02MetricsCalculatorEntryTests
     }
 
     [Test]
-    public void HandleAsync_PersistThrows_FailsAndNeverEmits()
+    public async Task HandleAsync_PersistThrows_FailsAndNeverEmits()
     {
         // Arrange
         var boom = new InvalidOperationException("persist exploded");
@@ -121,7 +121,7 @@ public sealed class Step02MetricsCalculatorEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         Assert.Multiple(() =>
@@ -133,7 +133,7 @@ public sealed class Step02MetricsCalculatorEntryTests
     }
 
     [Test]
-    public void HandleAsync_EmitThrows_FailsWithThatErrorAndRethrows()
+    public async Task HandleAsync_EmitThrows_FailsWithThatErrorAndRethrows()
     {
         // Arrange — the last phase now that step 2 no longer completes the run.
         var boom = new InvalidOperationException("bus unreachable");
@@ -142,7 +142,7 @@ public sealed class Step02MetricsCalculatorEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        var thrown = Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         Assert.Multiple(() =>
@@ -153,7 +153,7 @@ public sealed class Step02MetricsCalculatorEntryTests
     }
 
     [Test]
-    public void HandleAsync_Cancelled_DoesNotFail()
+    public async Task HandleAsync_Cancelled_DoesNotFail()
     {
         // Arrange
         _step02
@@ -161,7 +161,7 @@ public sealed class Step02MetricsCalculatorEntryTests
             .ThrowsAsync(new OperationCanceledException());
 
         // Act
-        Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step02.Verify(x => x.FailAsync(

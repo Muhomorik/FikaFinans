@@ -104,8 +104,8 @@ public sealed class MacroContextSingleFlightTests
         release.SetException(new InvalidOperationException("LLM down"));
 
         // Assert — a failure is not remembered: the next call starts a fresh compute.
-        Assert.ThrowsAsync<InvalidOperationException>(() => first);
-        Assert.ThrowsAsync<InvalidOperationException>(() => second);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => first);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => second);
         var retried = await sut.RunAsync(Run23, _ => Task.FromResult(Context(Run23)));
         Assert.That(retried.SourceRunIds.WeeklySummaryRunId, Is.EqualTo(Run23));
     }

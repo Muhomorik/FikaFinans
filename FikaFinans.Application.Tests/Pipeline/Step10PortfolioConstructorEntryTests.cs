@@ -82,28 +82,28 @@ public sealed class Step10PortfolioConstructorEntryTests
     }
 
     [Test]
-    public void HandleAsync_PersistThrows_RethrowsAndEmitsNothing()
+    public async Task HandleAsync_PersistThrows_RethrowsAndEmitsNothing()
     {
         // Arrange — no done-signal for trades that never landed.
         _step10.Setup(x => x.PersistAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new IOException("disk full"));
 
         // Act
-        Assert.ThrowsAsync<IOException>(() => CreateSut().HandleAsync(Step10Trigger.Timer));
+        await Assert.ThrowsAsync<IOException>(() => CreateSut().HandleAsync(Step10Trigger.Timer));
 
         // Assert
         _step10.Verify(x => x.EmitDoneAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
-    public void HandleAsync_AgentThrows_RethrowsAndNeverPersists()
+    public async Task HandleAsync_AgentThrows_RethrowsAndNeverPersists()
     {
         // Arrange — config drift, say.
         var boom = new InvalidDataException("config_version '9.9.9'");
         _step10.Setup(x => x.RunAgentAsync(It.IsAny<CancellationToken>())).ThrowsAsync(boom);
 
         // Act
-        var thrown = Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().HandleAsync(Step10Trigger.Timer));
+        var thrown = await Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().HandleAsync(Step10Trigger.Timer));
 
         // Assert
         Assert.That(thrown, Is.SameAs(boom));
@@ -111,7 +111,7 @@ public sealed class Step10PortfolioConstructorEntryTests
     }
 
     [Test]
-    public void HandleAsync_AssembleThrows_RethrowsAndRunsNoAgent()
+    public async Task HandleAsync_AssembleThrows_RethrowsAndRunsNoAgent()
     {
         // Arrange — the positions store down.
         _step10
@@ -119,14 +119,14 @@ public sealed class Step10PortfolioConstructorEntryTests
             .ThrowsAsync(new InvalidOperationException("positions store down"));
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Step10Trigger.Step09Done));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Step10Trigger.Step09Done));
 
         // Assert
         _step10.Verify(x => x.RunAgentAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
-    public void HandleAsync_Cancelled_Rethrows()
+    public async Task HandleAsync_Cancelled_Rethrows()
     {
         // Arrange — a shutdown mid load.
         _step10
@@ -134,7 +134,7 @@ public sealed class Step10PortfolioConstructorEntryTests
             .ThrowsAsync(new OperationCanceledException());
 
         // Act & Assert
-        Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Step10Trigger.Timer));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Step10Trigger.Timer));
         _step10.Verify(x => x.PersistAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 

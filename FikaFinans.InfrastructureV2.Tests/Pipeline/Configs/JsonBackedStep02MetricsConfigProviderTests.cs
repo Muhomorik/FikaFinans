@@ -101,7 +101,7 @@ public sealed class JsonBackedStep02MetricsConfigProviderTests
         await File.WriteAllTextAsync(_configPath, "{ not json");
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().GetConfigAsync());
+        await Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().GetConfigAsync());
     }
 
     [Test]
@@ -111,6 +111,6 @@ public sealed class JsonBackedStep02MetricsConfigProviderTests
         await File.WriteAllTextAsync(_configPath, "null");
 
         // Act & Assert
-        Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().GetConfigAsync());
+        await Assert.ThrowsAsync<InvalidDataException>(() => CreateSut().GetConfigAsync());
     }
 }

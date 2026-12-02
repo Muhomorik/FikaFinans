@@ -87,7 +87,7 @@ public sealed class Step06CatalystTaggerEntryTests
     }
 
     [Test]
-    public void HandleAsync_LoadThrows_FailsWithThatErrorAndRethrows()
+    public async Task HandleAsync_LoadThrows_FailsWithThatErrorAndRethrows()
     {
         // Arrange — no macro context stored up to the week.
         var boom = new InvalidOperationException("No macro context for 2026-W23 or earlier.");
@@ -96,7 +96,7 @@ public sealed class Step06CatalystTaggerEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        var thrown = Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         Assert.That(thrown, Is.SameAs(boom));
@@ -106,7 +106,7 @@ public sealed class Step06CatalystTaggerEntryTests
     }
 
     [Test]
-    public void HandleAsync_AgentThrows_FailsAndNeverPersists()
+    public async Task HandleAsync_AgentThrows_FailsAndNeverPersists()
     {
         // Arrange
         var boom = new InvalidOperationException("agent exploded");
@@ -115,7 +115,7 @@ public sealed class Step06CatalystTaggerEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step06.Verify(x => x.FailAsync(Signal, boom, It.IsAny<CancellationToken>()), Times.Once);
@@ -124,7 +124,7 @@ public sealed class Step06CatalystTaggerEntryTests
     }
 
     [Test]
-    public void HandleAsync_PersistThrows_FailsAndNeverEmits()
+    public async Task HandleAsync_PersistThrows_FailsAndNeverEmits()
     {
         // Arrange
         var boom = new InvalidOperationException("persist exploded");
@@ -133,7 +133,7 @@ public sealed class Step06CatalystTaggerEntryTests
             .ThrowsAsync(boom);
 
         // Act
-        Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step06.Verify(x => x.FailAsync(Signal, boom, It.IsAny<CancellationToken>()), Times.Once);
@@ -142,7 +142,7 @@ public sealed class Step06CatalystTaggerEntryTests
     }
 
     [Test]
-    public void HandleAsync_Cancelled_NeitherEmitsNorFails()
+    public async Task HandleAsync_Cancelled_NeitherEmitsNorFails()
     {
         // Arrange — a shutdown mid LLM call.
         _step06
@@ -150,7 +150,7 @@ public sealed class Step06CatalystTaggerEntryTests
             .ThrowsAsync(new OperationCanceledException());
 
         // Act
-        Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Signal));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => CreateSut().HandleAsync(Signal));
 
         // Assert
         _step06.Verify(x => x.EmitDoneAsync(
