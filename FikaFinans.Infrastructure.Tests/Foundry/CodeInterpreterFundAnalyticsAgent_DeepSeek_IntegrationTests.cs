@@ -18,9 +18,9 @@ namespace FikaFinans.Infrastructure.Tests.Foundry;
 /// </summary>
 [TestFixture]
 [Explicit("Burns Foundry tokens + Code-Interpreter session ($0.03+ per run).")]
-[Category("Integration")]
-[Category("Foundry")]
-[Category("Costly")]
+[Category(TestCategories.Integration)]
+[Category(TestCategories.Foundry)]
+[Category(TestCategories.Costly)]
 public sealed class CodeInterpreterFundAnalyticsAgent_DeepSeek_IntegrationTests : FoundryIntegrationTestBase
 {
     private string _tempDataFolder = null!;

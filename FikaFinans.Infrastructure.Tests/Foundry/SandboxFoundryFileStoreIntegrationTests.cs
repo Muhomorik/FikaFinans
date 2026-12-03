@@ -13,9 +13,9 @@ namespace FikaFinans.Infrastructure.Tests.Foundry;
 /// </summary>
 [TestFixture]
 [Explicit("Burns Foundry tokens / hits live OpenAI Files API.")]
-[Category("Integration")]
-[Category("Foundry")]
-[Category("Sandbox")]
+[Category(TestCategories.Integration)]
+[Category(TestCategories.Foundry)]
+[Category(TestCategories.Sandbox)]
 public sealed class SandboxFoundryFileStoreIntegrationTests : SandboxFoundryIntegrationTestBase
 {
     private string _tempDataFolder = null!;
