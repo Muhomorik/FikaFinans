@@ -1,0 +1,126 @@
+using Autofac;
+using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Application.Storage.Bank;
+using FikaFinans.Infrastructure.Bank.Persistence;
+using FikaFinans.Infrastructure.DependencyInjection;
+using FikaFinans.Infrastructure.Pipeline.Signals;
+using FikaFinans.Infrastructure.Storage.AzureDataTables;
+using FikaFinans.Infrastructure.Storage.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Moq;
+
+namespace FikaFinans.Infrastructure.Tests.DependencyInjection;
+
+/// <summary>
+/// The SUT is the container built from <see cref="NavSyncModule"/>. The module is a
+/// configuration object (three enum picks), so it's built with <c>new</c> per case.
+/// </summary>
+[TestFixture]
+[TestOf(typeof(NavSyncModule))]
+public sealed class NavSyncModuleTests
+{
+    private IContainer? _container;
+
+    [TearDown]
+    public void TearDown() => _container?.Dispose();
+
+    /// <summary>Host prerequisites the module expects, then the module itself.</summary>
+    private IContainer Build(PipelineStore storage, YieldRaccoonSource yieldRaccoon, MessageBus bus)
+    {
+        var builder = new ContainerBuilder();
+        builder.RegisterInstance(new NavSyncOptions { CompanyFilter = "Schroder" });
+        builder.RegisterInstance(TimeProvider.System);
+        builder.RegisterInstance(new Mock<IDbContextFactory<BankDbContext>>().Object);
+        builder.RegisterModule(new NavSyncModule(storage, yieldRaccoon, bus));
+        _container = builder.Build();
+        return _container;
+    }
+
+    [Test]
+    public void Load_WpfSources_ResolvesSqliteAndRx()
+    {
+        // Arrange
+        var container = Build(PipelineStore.Sqlite, YieldRaccoonSource.Sqlite, MessageBus.Rx);
+
+        // Act & Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(container.Resolve<ILatestNavProvider>(), Is.InstanceOf<YieldRaccoonSqliteNavProvider>());
+            Assert.That(container.Resolve<IIsinProgressRepository>(), Is.InstanceOf<SqliteIsinProgressRepository>());
+            Assert.That(container.Resolve<INavSignalPublisher>(), Is.InstanceOf<LocalRxNavSignalBus>());
+        });
+    }
+
+    [Test]
+    public void Load_FunctionAppSources_ResolvesAzureTypes()
+    {
+        // Arrange
+        var container = Build(PipelineStore.AzureDataTables, YieldRaccoonSource.Backend, MessageBus.QueueStorage);
+
+        // Act & Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(container.Resolve<ILatestNavProvider>(), Is.InstanceOf<YieldRaccoonBackendNavProvider>());
+            Assert.That(container.Resolve<IIsinProgressRepository>(), Is.InstanceOf<AzureDataTablesIsinProgressRepository>());
+            Assert.That(container.Resolve<INavSignalPublisher>(), Is.InstanceOf<QueueStorageNavSignalPublisher>());
+        });
+    }
+
+    [Test]
+    public void Load_MixedSources_PicksEachSeamIndependently()
+    {
+        // Arrange
+        var container = Build(PipelineStore.Sqlite, YieldRaccoonSource.Backend, MessageBus.Rx);
+
+        // Act & Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(container.Resolve<ILatestNavProvider>(), Is.InstanceOf<YieldRaccoonBackendNavProvider>());
+            Assert.That(container.Resolve<IIsinProgressRepository>(), Is.InstanceOf<SqliteIsinProgressRepository>());
+            Assert.That(container.Resolve<INavSignalPublisher>(), Is.InstanceOf<LocalRxNavSignalBus>());
+        });
+    }
+
+    [Test]
+    public void Load_RxBus_PublisherAndSourceAreSameInstance()
+    {
+        // Arrange
+        var container = Build(PipelineStore.Sqlite, YieldRaccoonSource.Sqlite, MessageBus.Rx);
+
+        // Act
+        var publisher = container.Resolve<INavSignalPublisher>();
+        var source = container.Resolve<INavSignalSource>();
+
+        // Assert — one stream, so the detector's publish reaches the local host.
+        Assert.That(source, Is.SameAs(publisher));
+    }
+
+    [Test]
+    public void Load_SelectedService_IsSingleInstance()
+    {
+        // Arrange
+        var container = Build(PipelineStore.AzureDataTables, YieldRaccoonSource.Backend, MessageBus.QueueStorage);
+
+        // Act
+        var first = container.Resolve<ILatestNavProvider>();
+        var second = container.Resolve<ILatestNavProvider>();
+
+        // Assert
+        Assert.That(second, Is.SameAs(first));
+    }
+
+    [TestCase(PipelineStore.Sqlite, YieldRaccoonSource.Sqlite, MessageBus.Rx)]
+    [TestCase(PipelineStore.AzureDataTables, YieldRaccoonSource.Backend, MessageBus.QueueStorage)]
+    public void Load_AnySources_ResolvesSharedUseCases(PipelineStore storage, YieldRaccoonSource yieldRaccoon, MessageBus bus)
+    {
+        // Arrange
+        var container = Build(storage, yieldRaccoon, bus);
+
+        // Act & Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(container.Resolve<INavChangeDetector>(), Is.InstanceOf<NavChangeDetector>());
+            Assert.That(container.Resolve<INavSyncOverviewQuery>(), Is.InstanceOf<NavSyncOverviewQuery>());
+        });
+    }
+}

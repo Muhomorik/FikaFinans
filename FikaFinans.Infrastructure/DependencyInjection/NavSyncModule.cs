@@ -1,0 +1,101 @@
+using Autofac;
+using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Application.Storage.Bank;
+using FikaFinans.Infrastructure.Pipeline.Signals;
+using FikaFinans.Infrastructure.Storage.AzureDataTables;
+using FikaFinans.Infrastructure.Storage.Sqlite;
+using NLog;
+
+namespace FikaFinans.Infrastructure.DependencyInjection;
+
+/// <summary>
+/// NAV Sync wiring shared by WPF and the Function App. Each seam has one keyed
+/// implementation per backend; the host's enums pick which one is resolved.
+/// </summary>
+/// <remarks>
+/// The host registers <see cref="NavSyncOptions"/> and <see cref="TimeProvider"/>; with
+/// <see cref="PipelineStore.Sqlite"/> it also registers the bank <c>IDbContextFactory</c>.
+/// Only the chosen keys are ever resolved, so the other backends' dependencies may be missing.
+/// </remarks>
+public sealed class NavSyncModule(PipelineStore storage, YieldRaccoonSource yieldRaccoon, MessageBus messageBus)
+    : Autofac.Module
+{
+    protected override void Load(ContainerBuilder builder)
+    {
+        RegisterYieldRaccoonSources(builder);
+        RegisterPipelineStores(builder);
+        RegisterMessageBuses(builder);
+        RegisterUseCases(builder);
+    }
+
+    private void RegisterYieldRaccoonSources(ContainerBuilder builder)
+    {
+        builder.Register(ctx => new YieldRaccoonSqliteNavProvider(
+                LogManager.GetLogger(nameof(YieldRaccoonSqliteNavProvider)),
+                ctx.Resolve<NavSyncOptions>()))
+            .Keyed<ILatestNavProvider>(YieldRaccoonSource.Sqlite)
+            .SingleInstance();
+
+        builder.Register(_ => new YieldRaccoonBackendNavProvider(
+                LogManager.GetLogger(nameof(YieldRaccoonBackendNavProvider))))
+            .Keyed<ILatestNavProvider>(YieldRaccoonSource.Backend)
+            .SingleInstance();
+
+        builder.RegisterSelected<ILatestNavProvider, YieldRaccoonSource>(yieldRaccoon);
+    }
+
+    private void RegisterPipelineStores(ContainerBuilder builder)
+    {
+        builder.RegisterType<SqliteIsinProgressRepository>()
+            .Keyed<IIsinProgressRepository>(PipelineStore.Sqlite)
+            .SingleInstance();
+
+        builder.Register(_ => new AzureDataTablesIsinProgressRepository(
+                LogManager.GetLogger(nameof(AzureDataTablesIsinProgressRepository))))
+            .Keyed<IIsinProgressRepository>(PipelineStore.AzureDataTables)
+            .SingleInstance();
+
+        builder.RegisterSelected<IIsinProgressRepository, PipelineStore>(storage);
+    }
+
+    private void RegisterMessageBuses(ContainerBuilder builder)
+    {
+        // One bus instance, two seams (publisher + source) — so the detector's publish
+        // reaches the local host's subscription. SingleInstance is essential.
+        builder.Register(_ => new LocalRxNavSignalBus(LogManager.GetLogger(nameof(LocalRxNavSignalBus))))
+            .AsSelf()
+            .SingleInstance();
+        builder.Register(ctx => ctx.Resolve<LocalRxNavSignalBus>())
+            .Keyed<INavSignalPublisher>(MessageBus.Rx);
+
+        // Local-only seam: in Azure the consumer is the queue trigger, so nothing resolves it there.
+        builder.Register(ctx => ctx.Resolve<LocalRxNavSignalBus>())
+            .As<INavSignalSource>();
+
+        builder.Register(_ => new QueueStorageNavSignalPublisher(
+                LogManager.GetLogger(nameof(QueueStorageNavSignalPublisher))))
+            .Keyed<INavSignalPublisher>(MessageBus.QueueStorage)
+            .SingleInstance();
+
+        builder.RegisterSelected<INavSignalPublisher, MessageBus>(messageBus);
+    }
+
+    private static void RegisterUseCases(ContainerBuilder builder)
+    {
+        builder.Register(ctx => new NavChangeDetector(
+                options: ctx.Resolve<NavSyncOptions>(),
+                provider: ctx.Resolve<ILatestNavProvider>(),
+                isinProgress: ctx.Resolve<IIsinProgressRepository>(),
+                publisher: ctx.Resolve<INavSignalPublisher>(),
+                logger: LogManager.GetLogger(nameof(NavChangeDetector))))
+            .As<INavChangeDetector>()
+            .SingleInstance();
+
+        builder.Register(ctx => new NavSyncOverviewQuery(
+                ctx.Resolve<INavChangeDetector>(),
+                ctx.Resolve<NavSyncOptions>(),
+                ctx.Resolve<TimeProvider>()))
+            .As<INavSyncOverviewQuery>()
+            .SingleInstance();
+    }
+}

@@ -62,7 +62,11 @@ public sealed record MissingConfiguration(string Key, string Hint);
 /// clients are pointed at a placeholder URI so DI doesn't crash — the app starts up
 /// and the user gets a MessageBox via <see cref="FindMissingConfiguration"/>.
 /// </remarks>
-public sealed class InfrastructureModule : Autofac.Module
+/// <param name="storage">Where the pipeline tables (IsinProgress, …) live.</param>
+/// <param name="yieldRaccoon">Where YieldRaccoon NAV data is read from.</param>
+/// <param name="messageBus">How pipeline signals travel.</param>
+public sealed class InfrastructureModule(PipelineStore storage, YieldRaccoonSource yieldRaccoon, MessageBus messageBus)
+    : Autofac.Module
 {
     public const string FoundryEndpointKey = "FOUNDRY_PROJECT_ENDPOINT";
     private static readonly Uri PlaceholderEndpoint = new("https://foundry-not-configured.invalid/");
@@ -126,6 +130,7 @@ public sealed class InfrastructureModule : Autofac.Module
         RegisterBankServices(builder);
         RegisterFoundryServices(builder);
         RegisterPipelineServices(builder);
+        builder.RegisterModule(new NavSyncModule(storage, yieldRaccoon, messageBus));
     }
 
     private static void RegisterSettings(ContainerBuilder builder)
@@ -228,10 +233,6 @@ public sealed class InfrastructureModule : Autofac.Module
 
         builder.RegisterType<SqliteFundsRepository>()
             .As<IFundsRepository>()
-            .SingleInstance();
-
-        builder.RegisterType<SqliteIsinProgressRepository>()
-            .As<IIsinProgressRepository>()
             .SingleInstance();
 
         builder.RegisterType<SqliteMacroContextRepository>()
@@ -940,12 +941,10 @@ public sealed class InfrastructureModule : Autofac.Module
     }
 
     /// <summary>
-    /// Local NAV-change signal simulation — the WPF stand-in for the Azure Queue
-    /// Storage front door. <see cref="NavSyncOptions"/> is built from
-    /// <c>AppSettings.NavSync</c>; the Rx bus is one instance shared as both
-    /// publisher and source. In Azure the provider becomes an HTTP client and the
-    /// bus a queue publisher + queue trigger — the <see cref="NavChangeDetector"/>
-    /// in between is identical. See Docs/backend-nav-sync-plan.md.
+    /// The host side of NAV Sync: <see cref="NavSyncOptions"/> built from
+    /// <c>AppSettings.NavSync</c>. The seams themselves (YR provider, IsinProgress
+    /// repository, signal bus, detector) live in <see cref="NavSyncModule"/>, keyed by
+    /// the backends this module was built with. See Docs/backend-nav-sync-plan.md.
     /// </summary>
     private static void RegisterNavSyncServices(ContainerBuilder builder)
     {
@@ -959,28 +958,6 @@ public sealed class InfrastructureModule : Autofac.Module
                 };
             })
             .As<NavSyncOptions>()
-            .SingleInstance();
-
-        builder.Register(ctx => new YieldRaccoonSqliteNavProvider(
-                LogManager.GetLogger(nameof(YieldRaccoonSqliteNavProvider)),
-                ctx.Resolve<NavSyncOptions>()))
-            .As<ILatestNavProvider>()
-            .SingleInstance();
-
-        // One bus instance, two seams (publisher + source) — so the detector's
-        // publish reaches the local host's subscription. SingleInstance is essential.
-        builder.Register(_ => new LocalRxNavSignalBus(LogManager.GetLogger(nameof(LocalRxNavSignalBus))))
-            .As<INavSignalPublisher>()
-            .As<INavSignalSource>()
-            .SingleInstance();
-
-        builder.Register(ctx => new NavChangeDetector(
-                options: ctx.Resolve<NavSyncOptions>(),
-                provider: ctx.Resolve<ILatestNavProvider>(),
-                isinProgress: ctx.Resolve<IIsinProgressRepository>(),
-                publisher: ctx.Resolve<INavSignalPublisher>(),
-                logger: LogManager.GetLogger(nameof(NavChangeDetector))))
-            .As<INavChangeDetector>()
             .SingleInstance();
     }
 
