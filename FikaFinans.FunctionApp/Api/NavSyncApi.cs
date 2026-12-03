@@ -21,10 +21,10 @@ public sealed class NavSyncApi
     private readonly INavSyncOverviewQuery _query;
     private readonly ILogger<NavSyncApi> _logger;
 
-    public NavSyncApi(INavSyncOverviewQuery query, ILogger<NavSyncApi> logger)
+    public NavSyncApi(ILogger<NavSyncApi> logger, INavSyncOverviewQuery query)
     {
-        _query = query ?? throw new ArgumentNullException(nameof(query));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _query = query ?? throw new ArgumentNullException(nameof(query));
     }
 
     [Function("NavSyncOverview")]
