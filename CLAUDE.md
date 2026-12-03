@@ -157,6 +157,7 @@ This project shares a backend with [SemanticKernel-FundDocsQnA-dotnet-nextjs](ht
 | [Azure Deployment](docs/AZURE-DEPLOYMENT.md) | AI Foundry setup, Bing Grounding, model deployments, cost tracking |
 | [Secrets Management](docs/SECRETS-MANAGEMENT.md) | User secrets, Key Vault, API keys |
 | [FikaForecast README](FikaForecast/README.md) | App overview, pipeline, model comparison, roadmap |
+| [Claude Code tooling](Docs/claude-code-tooling.md) | Plugins (user scope, not in repo), MCP servers, skills — update when adding a plugin |
 
 ## Build & Run Commands
 
