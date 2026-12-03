@@ -82,9 +82,9 @@ public sealed class NavSyncUniverseStepViewModel : ViewModelBase
 /// local pipeline host's subscription hands each fund to step 1, as the queue trigger will.
 /// The tab follows <see cref="IStepEventSource"/> to see what that started: ticks with an
 /// ISIN move that row's dots, ticks without one go to <see cref="UniverseSteps"/>.</para>
-/// <para>When a fund's run ends (step 8 succeeded, or any step failed) the tab re-reads that
-/// one fund through <see cref="INavChangeDetector.DescribeAsync(Isin, CancellationToken)"/>,
-/// so a committed anchor turns the row Up to date without a Refresh.</para>
+/// <para>The grid reads the shared <see cref="INavSyncOverviewQuery"/>, the same read the
+/// Function App serves. When a fund's run ends (step 8 succeeded, or any step failed) the tab
+/// re-reads the overview, so a committed anchor turns the row Up to date without a Refresh.</para>
 /// <para>The grid loads on first tab open (driven by the parent), on Refresh, and one row at
 /// a time as runs end.</para>
 /// </remarks>
@@ -95,6 +95,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     private readonly ILogger? _logger;
     private readonly IScheduler? _uiScheduler;
     private readonly INavChangeDetector? _detector;
+    private readonly INavSyncOverviewQuery? _overview;
     private readonly NavSyncOptions? _options;
     private readonly INavSignalPublisher? _publisher;
     private readonly CompositeDisposable _disposables = new();
@@ -116,7 +117,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     private string _pillText = "Nothing raised this session";
     private NavSyncPillTone _pillTone;
     private string _raiseText = "▶ Raise signals";
-    private NavSyncRowGroup? _groupFilter;
+    private NavSyncFundGroup? _groupFilter;
     private string _searchText = string.Empty;
     private NavSyncFundRowViewModel? _selectedRow;
     private bool _isBusy;
@@ -244,7 +245,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         new[] { 1, 3, 9, 10 }.Select(n => new NavSyncUniverseStepViewModel(StepId.From(n))).ToList();
 
     /// <summary>The filter pill that's on; null shows every fund.</summary>
-    public NavSyncRowGroup? GroupFilter
+    public NavSyncFundGroup? GroupFilter
     {
         get => _groupFilter;
         set
@@ -266,9 +267,9 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     }
 
     public string AllCountText => $"All {Rows.Count}";
-    public string WillRaiseCountText => $"Will raise {Count(NavSyncRowGroup.WillRaise)}";
-    public string InRunCountText => $"In a run {Count(NavSyncRowGroup.InRun)}";
-    public string UpToDateCountText => $"Up to date {Count(NavSyncRowGroup.UpToDate)}";
+    public string WillRaiseCountText => $"Will raise {Count(NavSyncFundGroup.WillRaise)}";
+    public string InRunCountText => $"In a run {Count(NavSyncFundGroup.InRun)}";
+    public string UpToDateCountText => $"Up to date {Count(NavSyncFundGroup.UpToDate)}";
 
     /// <summary>The fund the panel shows.</summary>
     public NavSyncFundRowViewModel? SelectedRow
@@ -303,6 +304,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         ILogger logger,
         IScheduler uiScheduler,
         INavChangeDetector detector,
+        INavSyncOverviewQuery overview,
         NavSyncOptions options,
         INavSignalPublisher publisher,
         IStepEventSource stepEvents) : this()
@@ -310,6 +312,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _uiScheduler = uiScheduler ?? throw new ArgumentNullException(nameof(uiScheduler));
         _detector = detector ?? throw new ArgumentNullException(nameof(detector));
+        _overview = overview ?? throw new ArgumentNullException(nameof(overview));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
         ArgumentNullException.ThrowIfNull(stepEvents);
@@ -347,9 +350,9 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         }
 
         RefreshCommand = new AsyncCommand(OnRefreshAsync, () => !IsBusy);
-        RaiseCommand = new AsyncCommand(OnRaiseAsync, () => !IsBusy && !IsRunning && Count(NavSyncRowGroup.WillRaise) > 0);
+        RaiseCommand = new AsyncCommand(OnRaiseAsync, () => !IsBusy && !IsRunning && Count(NavSyncFundGroup.WillRaise) > 0);
         SendSignalCommand = new AsyncCommand<NavSyncFundRowViewModel>(OnSendSignalAsync, r => r is { IsInRun: false } && !IsRunning);
-        SetGroupFilterCommand = new DelegateCommand<NavSyncRowGroup?>(g => GroupFilter = g);
+        SetGroupFilterCommand = new DelegateCommand<NavSyncFundGroup?>(g => GroupFilter = g);
     }
 
     protected override void OnInitializeInDesignMode()
@@ -360,9 +363,9 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         ReadAtText = "2026-11-30 08:04";
         var nav = new DateTimeOffset(2026, 11, 27, 0, 0, 0, TimeSpan.Zero);
         var prev = new DateTimeOffset(2026, 11, 20, 0, 0, 0, TimeSpan.Zero);
-        AddRow(new NavSyncStatusRow(new Isin("LU0240877869"), "Schroder ISF Global Smlr Coms A Acc USD", "Schroder", nav, prev, NavSyncStatusKind.Changed));
-        AddRow(new NavSyncStatusRow(new Isin("LU1983299162"), "Schroder ISF Glbl Alt Engy A Acc USD", "Schroder", nav, null, NavSyncStatusKind.New));
-        AddRow(new NavSyncStatusRow(new Isin("LU0228659784"), "Schroder ISF BIC A Acc USD", "Schroder", nav, nav, NavSyncStatusKind.UpToDate));
+        AddRow(DesignFund("LU0240877869", "Schroder ISF Global Smlr Coms A Acc USD", nav, prev, NavSyncStatusKind.Changed));
+        AddRow(DesignFund("LU1983299162", "Schroder ISF Glbl Alt Engy A Acc USD", nav, null, NavSyncStatusKind.New));
+        AddRow(DesignFund("LU0228659784", "Schroder ISF BIC A Acc USD", nav, nav, NavSyncStatusKind.UpToDate));
         SelectedRow = Rows[0];
         UpdateCounts();
     }
@@ -411,23 +414,27 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     // synchronously, so a plain await would do the IO here, on the dispatcher, and freeze the
     // window. No ConfigureAwait(false): each await resumes on the UI thread to apply the result.
 
+    private static NavSyncOverviewFund DesignFund(string isin, string name, DateTimeOffset nav, DateTimeOffset? processed, NavSyncStatusKind kind) =>
+        NavSyncOverviewFund.From(new NavSyncStatusRow(new Isin(isin), name, "Schroder", nav, processed, kind));
+
     /// <summary>
-    /// <see cref="RefreshCommand"/>: reads every fund in the background, then merges the rows
+    /// <see cref="RefreshCommand"/>: reads the overview in the background, then merges the rows
     /// on the UI thread. Raises nothing.
     /// </summary>
     private async Task OnRefreshAsync()
     {
-        if (_detector is null) return;
+        if (_overview is null) return;
 
         IsBusy = true;
         try
         {
             ShowSource();
 
-            var detector = _detector;
-            var rows = await Task.Run(() => detector.DescribeAsync());
+            var query = _overview;
+            var overview = await Task.Run(() => query.GetAsync());
+            var rows = overview.Funds;
             Merge(rows);
-            ReadAtText = Now().ToString("yyyy-MM-dd HH:mm");
+            ReadAtText = overview.ReadAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
             HasLoaded = true;
 
             SourceProblemIsError = string.IsNullOrWhiteSpace(_options?.YieldRaccoonDbPath);
@@ -436,7 +443,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
                 : string.IsNullOrWhiteSpace(_options?.CompanyFilter) ? "YieldRaccoon has no funds."
                 : $"No fund from \"{_options!.CompanyFilter}\" in YieldRaccoon. The filter is set in Settings.";
 
-            Log($"Refresh: {rows.Count} funds, {Count(NavSyncRowGroup.WillRaise)} will raise.");
+            Log($"Refresh: {rows.Count} funds, {Count(NavSyncFundGroup.WillRaise)} will raise.");
         }
         catch (Exception ex)
         {
@@ -450,7 +457,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>Updates rows in place by ISIN, so a run's dots survive a refresh.</summary>
-    private void Merge(IReadOnlyList<NavSyncStatusRow> rows)
+    private void Merge(IReadOnlyList<NavSyncOverviewFund> rows)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var status in rows)
@@ -474,9 +481,9 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         UpdateCounts();
     }
 
-    private void AddRow(NavSyncStatusRow status)
+    private void AddRow(NavSyncOverviewFund fund)
     {
-        var row = new NavSyncFundRowViewModel(status);
+        var row = new NavSyncFundRowViewModel(fund);
         _byIsin[row.Isin] = row;
         Rows.Add(row);
     }
@@ -613,12 +620,12 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
 
         // Re-read the funds: a committed anchor turns one Up to date, a failure leaves it Changed.
         // One read for the batch: the per-fund read loads the whole YieldRaccoon list anyway.
-        if (_detector is null) return;
+        if (_overview is null) return;
         try
         {
-            var detector = _detector;
-            var statuses = await Task.Run(() => detector.DescribeAsync());
-            var byIsin = statuses.ToDictionary(s => s.Isin.Value, StringComparer.OrdinalIgnoreCase);
+            var query = _overview;
+            var overview = await Task.Run(() => query.GetAsync());
+            var byIsin = overview.Funds.ToDictionary(f => f.Isin.Value, StringComparer.OrdinalIgnoreCase);
 
             var moved = false;
             foreach (var (row, _) in ended)
@@ -650,7 +657,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     /// True when the row changed group or sort place, so the pill counts and the Raise button
     /// need updating. The grid follows by itself (live shaping, see the constructor).
     /// </summary>
-    private static bool HasMoved(NavSyncFundRowViewModel row, NavSyncRowGroup groupBefore, int sortBefore) =>
+    private static bool HasMoved(NavSyncFundRowViewModel row, NavSyncFundGroup groupBefore, int sortBefore) =>
         row.Group != groupBefore || row.SortGroup != sortBefore;
 
     private bool Matches(object item)
@@ -664,11 +671,11 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
                || row.Name.Contains(text, StringComparison.OrdinalIgnoreCase);
     }
 
-    private int Count(NavSyncRowGroup group) => Rows.Count(r => r.Group == group);
+    private int Count(NavSyncFundGroup group) => Rows.Count(r => r.Group == group);
 
     private void UpdateCounts()
     {
-        var raise = Count(NavSyncRowGroup.WillRaise);
+        var raise = Count(NavSyncFundGroup.WillRaise);
         RaiseText = raise switch
         {
             0 => "▶ Nothing to raise",

@@ -272,17 +272,17 @@
                                          VerticalAlignment="Center"
                                          ToolTip="New and Changed: Raise sends a signal for each"
                                          Command="{Binding SetGroupFilterCommand}"
-                                         CommandParameter="{x:Static viewModels:NavSyncRowGroup.WillRaise}"/>
+                                         CommandParameter="{x:Static signals:NavSyncFundGroup.WillRaise}"/>
                             <RadioButton Content="{Binding InRunCountText}" GroupName="NavSyncFilter" FontSize="11" Margin="8,0,0,0"
                                          VerticalAlignment="Center"
                                          ToolTip="A run is going for the fund"
                                          Command="{Binding SetGroupFilterCommand}"
-                                         CommandParameter="{x:Static viewModels:NavSyncRowGroup.InRun}"/>
+                                         CommandParameter="{x:Static signals:NavSyncFundGroup.InRun}"/>
                             <RadioButton Content="{Binding UpToDateCountText}" GroupName="NavSyncFilter" FontSize="11" Margin="8,0,0,0"
                                          VerticalAlignment="Center"
                                          ToolTip="The pipeline has finished the fund's latest NAV"
                                          Command="{Binding SetGroupFilterCommand}"
-                                         CommandParameter="{x:Static viewModels:NavSyncRowGroup.UpToDate}"/>
+                                         CommandParameter="{x:Static signals:NavSyncFundGroup.UpToDate}"/>
                             <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                                      mah:TextBoxHelper.Watermark="Search ISIN or name…"
                                      mah:TextBoxHelper.ClearTextButton="True"

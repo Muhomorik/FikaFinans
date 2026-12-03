@@ -15,14 +15,6 @@ public enum NavSyncStepState
     Failed,
 }
 
-/// <summary>Which filter pill a fund row counts under.</summary>
-public enum NavSyncRowGroup
-{
-    WillRaise,
-    InRun,
-    UpToDate,
-}
-
 /// <summary>
 /// One step of a fund's last run: the dot in the grid's Run column and the line in the
 /// panel's timeline. Filled from <see cref="StepEvent"/> ticks as they arrive.
@@ -88,8 +80,8 @@ public sealed class NavSyncStepDotViewModel : ViewModelBase
 
 /// <summary>
 /// One fund on the NAV Sync tab: what the detector says about its NAV dates, and the run
-/// its last signal started, step by step. The detector's part comes from
-/// <see cref="NavSyncStatusRow"/>; the run part from the step events this session has seen.
+/// its last signal started, step by step. The detector's part comes from the shared
+/// <see cref="NavSyncOverviewFund"/>; the run part from the step events this session has seen.
 /// </summary>
 /// <remarks>
 /// Run history isn't stored, so after a restart <see cref="Steps"/> are empty until the
@@ -112,11 +104,11 @@ public sealed class NavSyncFundRowViewModel : ViewModelBase
     private DateTimeOffset? _lastRunAt;
     private string? _failureText;
 
-    public NavSyncFundRowViewModel(NavSyncStatusRow row)
+    public NavSyncFundRowViewModel(NavSyncOverviewFund fund)
     {
-        IsinId = row.Isin;
+        IsinId = fund.Isin;
         Steps = RunSteps.Select(s => new NavSyncStepDotViewModel(s)).ToList();
-        Apply(row);
+        Apply(fund);
     }
 
     public Isin IsinId { get; }
@@ -174,7 +166,7 @@ public sealed class NavSyncFundRowViewModel : ViewModelBase
     };
 
     /// <summary>True when YieldRaccoon has a NAV the pipeline hasn't finished; the date is highlighted.</summary>
-    public bool IsNewer => Kind is NavSyncStatusKind.New or NavSyncStatusKind.Changed;
+    public bool IsNewer => NavSyncOverviewFund.GroupOf(Kind) == NavSyncFundGroup.WillRaise;
 
     /// <summary>New, Changed, Processing, Up to date: the default sort.</summary>
     public int SortGroup => Kind switch
@@ -191,10 +183,12 @@ public sealed class NavSyncFundRowViewModel : ViewModelBase
     /// </summary>
     public bool IsInRun => _queued || _runActive || Kind == NavSyncStatusKind.Processing;
 
-    public NavSyncRowGroup Group =>
-        IsInRun ? NavSyncRowGroup.InRun
-        : IsNewer ? NavSyncRowGroup.WillRaise
-        : NavSyncRowGroup.UpToDate;
+    /// <summary>
+    /// The shared group rule (<see cref="NavSyncOverviewFund.GroupOf"/>) on the current
+    /// <see cref="Kind"/>, plus this session's queued / running state, which only WPF knows.
+    /// </summary>
+    public NavSyncFundGroup Group =>
+        IsInRun ? NavSyncFundGroup.InRun : NavSyncOverviewFund.GroupOf(Kind);
 
     /// <summary>Why the detector picked <see cref="Kind"/>, in words.</summary>
     public string WhyText => Kind switch
@@ -239,13 +233,13 @@ public sealed class NavSyncFundRowViewModel : ViewModelBase
     public bool HasFailure => !string.IsNullOrEmpty(FailureText);
 
     /// <summary>Takes the detector's dates and status. The run's dots stay.</summary>
-    public void Apply(NavSyncStatusRow row)
+    public void Apply(NavSyncOverviewFund fund)
     {
-        Name = row.Name;
-        CompanyName = row.CompanyName;
-        NavDate = row.LatestNavDate;
-        _lastProcessed = row.LastProcessedNavDate;
-        Kind = row.Kind;
+        Name = fund.Name;
+        CompanyName = fund.CompanyName;
+        NavDate = fund.LatestNavDate;
+        _lastProcessed = fund.LastProcessedNavDate;
+        Kind = fund.Kind;
         // The detector's word replaces "queued": a fund the pipeline skipped can't stay stuck.
         _queued = false;
         RaiseDerived();
