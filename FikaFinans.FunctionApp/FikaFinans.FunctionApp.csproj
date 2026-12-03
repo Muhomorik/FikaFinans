@@ -17,4 +17,12 @@
     <PackageReference Include="Microsoft.Azure.Functions.Worker.OpenTelemetry" Version="1.2.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\FikaFinans.Application\FikaFinans.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FikaFinans.Application\FikaFinans.Application.csproj" />
+  </ItemGroup>
+
 </Project>
