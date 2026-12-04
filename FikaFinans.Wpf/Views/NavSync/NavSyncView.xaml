@@ -198,8 +198,8 @@
                         <WrapPanel VerticalAlignment="Center">
                             <TextBlock Text="Company filter " Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedTextBrush}"/>
                             <TextBlock Text="{Binding CompanyLabel}" Style="{StaticResource ff.SmallStyle}" FontWeight="SemiBold" Margin="0,0,16,0"/>
-                            <TextBlock Text="YR DB " Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedTextBrush}"/>
-                            <TextBlock Text="{Binding YrDbStatusText}" Style="{StaticResource ff.SmallStyle}" FontWeight="SemiBold" Margin="0,0,16,0"/>
+                            <TextBlock Text="{Binding SourceName, StringFormat='{}{0} '}" Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedTextBrush}"/>
+                            <TextBlock Text="{Binding SourceStatusText}" Style="{StaticResource ff.SmallStyle}" FontWeight="SemiBold" Margin="0,0,16,0"/>
                             <TextBlock Text="Read " Style="{StaticResource ff.SmallStyle}" Foreground="{StaticResource ff.MutedTextBrush}"/>
                             <TextBlock Text="{Binding ReadAtText}" Style="{StaticResource ff.SmallStyle}" FontWeight="SemiBold"/>
                         </WrapPanel>

@@ -37,7 +37,7 @@ public sealed class YieldRaccoonSqliteMetadataProvider : IFundMetadataProvider
     private readonly ILogger _logger;
     private readonly string _dbPath;
 
-    public YieldRaccoonSqliteMetadataProvider(ILogger logger, NavSyncOptions options)
+    public YieldRaccoonSqliteMetadataProvider(ILogger logger, YieldRaccoonDbOptions options)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         ArgumentNullException.ThrowIfNull(options);

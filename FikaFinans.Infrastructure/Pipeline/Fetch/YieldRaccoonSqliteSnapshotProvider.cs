@@ -38,7 +38,7 @@ public sealed class YieldRaccoonSqliteSnapshotProvider : IFundSnapshotProvider
     private readonly ILogger _logger;
     private readonly string _dbPath;
 
-    public YieldRaccoonSqliteSnapshotProvider(ILogger logger, NavSyncOptions options)
+    public YieldRaccoonSqliteSnapshotProvider(ILogger logger, YieldRaccoonDbOptions options)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         ArgumentNullException.ThrowIfNull(options);

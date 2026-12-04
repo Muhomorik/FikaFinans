@@ -1,5 +1,6 @@
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Domain.Identifiers;
+using FikaFinans.Infrastructure.YieldRaccoon;
 
 using NLog;
 
@@ -23,17 +24,20 @@ public sealed class YieldRaccoonBackendNavProvider : ILatestNavProvider
     ];
 
     private readonly ILogger _logger;
+    private readonly YieldRaccoonBackendOptions _options;
 
-    public YieldRaccoonBackendNavProvider(ILogger logger)
+    public YieldRaccoonBackendNavProvider(ILogger logger, YieldRaccoonBackendOptions options)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<FundNavInfo>> GetLatestNavDatesAsync(CancellationToken ct = default)
     {
-        // TODO: GET {BackendApiUrl}/api/funds/latest-nav once the YR backend exposes it.
-        _logger.Warn("YR backend NAV read is a placeholder — returning {0} fake fund(s)", FakeFunds.Count);
+        // TODO: GET {BaseUrl}/api/funds/latest-nav once the YR backend exposes it.
+        _logger.Warn("YR backend NAV read is a placeholder — returning {0} fake fund(s); base URL {1}",
+            FakeFunds.Count, string.IsNullOrWhiteSpace(_options.BaseUrl) ? "not set" : "set");
         return Task.FromResult(FakeFunds);
     }
 }

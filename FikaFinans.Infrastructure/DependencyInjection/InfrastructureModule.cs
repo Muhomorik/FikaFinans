@@ -40,6 +40,7 @@ using FikaFinans.Infrastructure.Prompts;
 using FikaFinans.Infrastructure.Schedules;
 using FikaFinans.Infrastructure.Settings;
 using FikaFinans.Infrastructure.Storage.Sqlite;
+using FikaFinans.Infrastructure.YieldRaccoon;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using NLog;
@@ -826,19 +827,19 @@ public sealed class InfrastructureModule(PipelineStore storage, YieldRaccoonSour
         // The three YieldRaccoon reads — its SQLite file locally, a REST client in Azure.
         builder.Register(ctx => new YieldRaccoonSqliteMetadataProvider(
                 LogManager.GetLogger(nameof(YieldRaccoonSqliteMetadataProvider)),
-                ctx.Resolve<NavSyncOptions>()))
+                ctx.Resolve<YieldRaccoonDbOptions>()))
             .As<IFundMetadataProvider>()
             .SingleInstance();
 
         builder.Register(ctx => new YieldRaccoonSqliteSummaryProvider(
                 LogManager.GetLogger(nameof(YieldRaccoonSqliteSummaryProvider)),
-                ctx.Resolve<NavSyncOptions>()))
+                ctx.Resolve<YieldRaccoonDbOptions>()))
             .As<IFundSummaryProvider>()
             .SingleInstance();
 
         builder.Register(ctx => new YieldRaccoonSqliteSnapshotProvider(
                 LogManager.GetLogger(nameof(YieldRaccoonSqliteSnapshotProvider)),
-                ctx.Resolve<NavSyncOptions>()))
+                ctx.Resolve<YieldRaccoonDbOptions>()))
             .As<IFundSnapshotProvider>()
             .SingleInstance();
 
@@ -941,23 +942,31 @@ public sealed class InfrastructureModule(PipelineStore storage, YieldRaccoonSour
     }
 
     /// <summary>
-    /// The host side of NAV Sync: <see cref="NavSyncOptions"/> built from
-    /// <c>AppSettings.NavSync</c>. The seams themselves (YR provider, IsinProgress
-    /// repository, signal bus, detector) live in <see cref="NavSyncModule"/>, keyed by
-    /// the backends this module was built with. See Docs/backend-nav-sync-plan.md.
+    /// The host side of NAV Sync, two unrelated settings: <see cref="NavSyncOptions"/> (the
+    /// company filter) and <see cref="YieldRaccoonSettings"/> (where YR data is read from,
+    /// one section per source). Both still come from <c>AppSettings.NavSync</c> until they get
+    /// their own files. The seams themselves (YR provider, IsinProgress repository, signal
+    /// bus, detector) live in <see cref="NavSyncModule"/>, keyed by the backends this module
+    /// was built with. See Docs/backend-nav-sync-plan.md.
     /// </summary>
     private static void RegisterNavSyncServices(ContainerBuilder builder)
     {
-        builder.Register(ctx =>
+        builder.Register(ctx => new NavSyncOptions
             {
-                var navSync = ctx.Resolve<IAppSettingsStore>().Load().NavSync;
-                return new NavSyncOptions
-                {
-                    CompanyFilter = navSync.CompanyFilter,
-                    YieldRaccoonDbPath = navSync.YieldRaccoonDbPath,
-                };
+                CompanyFilter = ctx.Resolve<IAppSettingsStore>().Load().NavSync.CompanyFilter,
             })
             .As<NavSyncOptions>()
+            .SingleInstance();
+
+        // Legacy: settings.json keeps the YR DB path under navSync until the settings files are split.
+        builder.Register(ctx => new YieldRaccoonSettings
+            {
+                Sqlite = new YieldRaccoonDbSettings
+                {
+                    YieldRaccoonDbPath = ctx.Resolve<IAppSettingsStore>().Load().NavSync.YieldRaccoonDbPath,
+                },
+            })
+            .As<YieldRaccoonSettings>()
             .SingleInstance();
     }
 

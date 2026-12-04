@@ -1,11 +1,13 @@
 using Autofac;
 using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Application.Settings;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Infrastructure.Bank.Persistence;
 using FikaFinans.Infrastructure.DependencyInjection;
 using FikaFinans.Infrastructure.Pipeline.Signals;
 using FikaFinans.Infrastructure.Storage.AzureDataTables;
 using FikaFinans.Infrastructure.Storage.Sqlite;
+using FikaFinans.Infrastructure.YieldRaccoon;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 
@@ -19,6 +21,10 @@ namespace FikaFinans.Infrastructure.Tests.DependencyInjection;
 [TestOf(typeof(NavSyncModule))]
 public sealed class NavSyncModuleTests
 {
+    private const string DbPath = @"C:\yr\YieldRaccoon.db";
+    private const string BaseUrl = "https://yr.example";
+    private const string ApiKey = "yr-key";
+
     private IContainer? _container;
 
     [TearDown]
@@ -29,6 +35,11 @@ public sealed class NavSyncModuleTests
     {
         var builder = new ContainerBuilder();
         builder.RegisterInstance(new NavSyncOptions { CompanyFilter = "Schroder" });
+        builder.RegisterInstance(new YieldRaccoonSettings
+        {
+            Sqlite = new YieldRaccoonDbSettings { YieldRaccoonDbPath = DbPath },
+            Backend = new YieldRaccoonBackendSettings { BaseUrl = BaseUrl, ApiKey = ApiKey },
+        });
         builder.RegisterInstance(TimeProvider.System);
         builder.RegisterInstance(new Mock<IDbContextFactory<BankDbContext>>().Object);
         builder.RegisterModule(new NavSyncModule(storage, yieldRaccoon, bus));
@@ -107,6 +118,54 @@ public sealed class NavSyncModuleTests
 
         // Assert
         Assert.That(second, Is.SameAs(first));
+    }
+
+    [Test]
+    public void Load_AnySources_BuildsDbOptionsFromSqliteSection()
+    {
+        // Arrange
+        var container = Build(PipelineStore.Sqlite, YieldRaccoonSource.Sqlite, MessageBus.Rx);
+
+        // Act
+        var options = container.Resolve<YieldRaccoonDbOptions>();
+
+        // Assert
+        Assert.That(options.YieldRaccoonDbPath, Is.EqualTo(DbPath));
+    }
+
+    [Test]
+    public void Load_AnySources_BuildsBackendOptionsFromBackendSection()
+    {
+        // Arrange
+        var container = Build(PipelineStore.AzureDataTables, YieldRaccoonSource.Backend, MessageBus.QueueStorage);
+
+        // Act
+        var options = container.Resolve<YieldRaccoonBackendOptions>();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(options.BaseUrl, Is.EqualTo(BaseUrl));
+            Assert.That(options.ApiKey, Is.EqualTo(ApiKey));
+        });
+    }
+
+    [TestCase(YieldRaccoonSource.Sqlite, DbPath)]
+    [TestCase(YieldRaccoonSource.Backend, BaseUrl)]
+    public void Load_SelectedSource_DescribesThatSource(YieldRaccoonSource yieldRaccoon, string location)
+    {
+        // Arrange
+        var container = Build(PipelineStore.Sqlite, yieldRaccoon, MessageBus.Rx);
+
+        // Act
+        var info = container.Resolve<NavSourceInfo>();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(info.Location, Is.EqualTo(location));
+            Assert.That(info.IsConfigured, Is.True);
+        });
     }
 
     [TestCase(PipelineStore.Sqlite, YieldRaccoonSource.Sqlite, MessageBus.Rx)]

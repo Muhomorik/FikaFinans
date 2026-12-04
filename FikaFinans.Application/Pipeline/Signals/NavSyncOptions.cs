@@ -3,8 +3,9 @@ using FikaFinans.Domain.Funds;
 namespace FikaFinans.Application.Pipeline.Signals;
 
 /// <summary>
-/// Construction-time options for the local NAV-sync simulation. Built from
-/// <c>AppSettings</c> at DI composition (like <see cref="StreamingPipelineOptions"/>).
+/// Construction-time options for NAV Sync: the company rule only. Where fund data is read
+/// from is each YieldRaccoon source's own options, not this. Built from settings at DI
+/// composition (like <see cref="StreamingPipelineOptions"/>).
 /// </summary>
 public sealed record NavSyncOptions
 {
@@ -24,12 +25,4 @@ public sealed record NavSyncOptions
     public bool MatchesCompany(Company company)
         => string.IsNullOrWhiteSpace(CompanyFilter)
            || string.Equals(company.Value, CompanyFilter, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Filesystem path to YieldRacoon's local database, opened <b>read-only</b>
-    /// by <c>YieldRaccoonSqliteNavProvider</c> to read the latest NAV date per
-    /// ISIN. Empty until configured in Settings — the provider then returns no
-    /// funds (a no-op), so detection raises nothing.
-    /// </summary>
-    public string YieldRaccoonDbPath { get; init; } = string.Empty;
 }

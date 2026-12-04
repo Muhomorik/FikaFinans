@@ -31,7 +31,7 @@ public sealed class YieldRaccoonSqliteNavProvider : ILatestNavProvider
     private readonly ILogger _logger;
     private readonly string _dbPath;
 
-    public YieldRaccoonSqliteNavProvider(ILogger logger, NavSyncOptions options)
+    public YieldRaccoonSqliteNavProvider(ILogger logger, YieldRaccoonDbOptions options)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         ArgumentNullException.ThrowIfNull(options);

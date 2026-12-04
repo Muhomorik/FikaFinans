@@ -64,7 +64,7 @@ public sealed class YieldRaccoonSqliteNavProviderTests
     [Test]
     public async Task GetLatestNavDatesAsync_ReturnsLatestNavDatePerFundWithCompany()
     {
-        var sut = new YieldRaccoonSqliteNavProvider(LogManager.GetLogger("test"), new NavSyncOptions { YieldRaccoonDbPath = _dbPath });
+        var sut = new YieldRaccoonSqliteNavProvider(LogManager.GetLogger("test"), new YieldRaccoonDbOptions { YieldRaccoonDbPath = _dbPath });
 
         var infos = (await sut.GetLatestNavDatesAsync()).OrderBy(i => i.Isin.Value).ToList();
 
@@ -88,7 +88,7 @@ public sealed class YieldRaccoonSqliteNavProviderTests
     {
         // Unconfigured path is a no-op rather than a throw — local dev before
         // the YR DB path is set in Settings.
-        var sut = new YieldRaccoonSqliteNavProvider(LogManager.GetLogger("test"), new NavSyncOptions { YieldRaccoonDbPath = string.Empty });
+        var sut = new YieldRaccoonSqliteNavProvider(LogManager.GetLogger("test"), new YieldRaccoonDbOptions { YieldRaccoonDbPath = string.Empty });
 
         var infos = await sut.GetLatestNavDatesAsync();
 

@@ -1,6 +1,7 @@
 using Autofac;
 
 using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Application.Settings;
 
 using Microsoft.Extensions.Configuration;
 
@@ -16,14 +17,24 @@ public sealed class FunctionAppModule(IConfiguration configuration) : Autofac.Mo
     /// <summary>Configuration section for NAV Sync, e.g. <c>NavSync__CompanyFilter</c> in App Settings.</summary>
     public const string NavSyncSection = "NavSync";
 
+    /// <summary>
+    /// Configuration section for the YieldRaccoon sources, e.g.
+    /// <c>YieldRaccoon__Backend__BaseUrl</c> in App Settings.
+    /// </summary>
+    public const string YieldRaccoonSection = "YieldRaccoon";
+
     protected override void Load(ContainerBuilder builder)
     {
         builder.Register(_ => ReadNavSyncOptions(configuration))
             .As<NavSyncOptions>()
             .SingleInstance();
+
+        // Missing section or keys → empty sections → the source reports "not configured".
+        builder.Register(_ => configuration.GetSection(YieldRaccoonSection).Get<YieldRaccoonSettings>() ?? new YieldRaccoonSettings())
+            .As<YieldRaccoonSettings>()
+            .SingleInstance();
     }
 
-    // No YR database path here — the Function App reads YieldRaccoon over HTTP.
     private static NavSyncOptions ReadNavSyncOptions(IConfiguration configuration) =>
         new() { CompanyFilter = configuration.GetSection(NavSyncSection)["CompanyFilter"] ?? string.Empty };
 }

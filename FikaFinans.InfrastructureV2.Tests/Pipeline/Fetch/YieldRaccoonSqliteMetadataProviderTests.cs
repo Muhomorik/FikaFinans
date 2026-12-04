@@ -35,7 +35,7 @@ public sealed class YieldRaccoonSqliteMetadataProviderTests
         SeedDatabase(_dbPath);
 
         _fixture = new Fixture().Customize(new AutoMoqCustomization());
-        _fixture.Inject(new NavSyncOptions { YieldRaccoonDbPath = _dbPath });
+        _fixture.Inject(new YieldRaccoonDbOptions { YieldRaccoonDbPath = _dbPath });
         _sut = _fixture.Create<YieldRaccoonSqliteMetadataProvider>();
     }
 
@@ -178,7 +178,7 @@ public sealed class YieldRaccoonSqliteMetadataProviderTests
         // the YR DB path is set in Settings. Matches YieldRaccoonSqliteNavProvider.
         // Arrange
         var fixture = new Fixture().Customize(new AutoMoqCustomization());
-        fixture.Inject(new NavSyncOptions { YieldRaccoonDbPath = string.Empty });
+        fixture.Inject(new YieldRaccoonDbOptions { YieldRaccoonDbPath = string.Empty });
         var sut = fixture.Create<YieldRaccoonSqliteMetadataProvider>();
 
         // Act
@@ -284,7 +284,7 @@ public sealed class YieldRaccoonSqliteMetadataProviderTests
     {
         // Arrange
         var fixture = new Fixture().Customize(new AutoMoqCustomization());
-        fixture.Inject(new NavSyncOptions { YieldRaccoonDbPath = string.Empty });
+        fixture.Inject(new YieldRaccoonDbOptions { YieldRaccoonDbPath = string.Empty });
         var sut = fixture.Create<YieldRaccoonSqliteMetadataProvider>();
 
         // Act

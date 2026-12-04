@@ -44,7 +44,7 @@ public sealed class YieldRaccoonSqliteSummaryProvider : IFundSummaryProvider
     private readonly ILogger _logger;
     private readonly string _dbPath;
 
-    public YieldRaccoonSqliteSummaryProvider(ILogger logger, NavSyncOptions options)
+    public YieldRaccoonSqliteSummaryProvider(ILogger logger, YieldRaccoonDbOptions options)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         ArgumentNullException.ThrowIfNull(options);

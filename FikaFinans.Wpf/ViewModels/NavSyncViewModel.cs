@@ -97,6 +97,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     private readonly INavChangeDetector? _detector;
     private readonly INavSyncOverviewQuery? _overview;
     private readonly NavSyncOptions? _options;
+    private readonly NavSourceInfo? _source;
     private readonly INavSignalPublisher? _publisher;
     private readonly CompositeDisposable _disposables = new();
     private readonly Dictionary<string, NavSyncFundRowViewModel> _byIsin = new(StringComparer.OrdinalIgnoreCase);
@@ -109,7 +110,8 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     private int _failed;
 
     private string _companyLabel = "All companies";
-    private string _yrDbStatusText = "not set";
+    private string _sourceName = "YieldRaccoon DB";
+    private string _sourceStatusText = "not set";
     private string _summaryText = "Not loaded yet — press Refresh.";
     private string _readAtText = "—";
     private string? _sourceProblemText;
@@ -131,11 +133,18 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         set => SetProperty(ref _companyLabel, value, nameof(CompanyLabel));
     }
 
-    /// <summary>"configured" or "not set", for the YieldRaccoon DB path.</summary>
-    public string YrDbStatusText
+    /// <summary>The YieldRaccoon source this host reads, e.g. "YieldRaccoon DB".</summary>
+    public string SourceName
     {
-        get => _yrDbStatusText;
-        set => SetProperty(ref _yrDbStatusText, value, nameof(YrDbStatusText));
+        get => _sourceName;
+        set => SetProperty(ref _sourceName, value, nameof(SourceName));
+    }
+
+    /// <summary>"configured" or "not set", for the YieldRaccoon source.</summary>
+    public string SourceStatusText
+    {
+        get => _sourceStatusText;
+        set => SetProperty(ref _sourceStatusText, value, nameof(SourceStatusText));
     }
 
     /// <summary>"3 of 16 funds have new NAV", or "All 16 funds are up to date".</summary>
@@ -306,6 +315,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         INavChangeDetector detector,
         INavSyncOverviewQuery overview,
         NavSyncOptions options,
+        NavSourceInfo source,
         INavSignalPublisher publisher,
         IStepEventSource stepEvents) : this()
     {
@@ -314,6 +324,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         _detector = detector ?? throw new ArgumentNullException(nameof(detector));
         _overview = overview ?? throw new ArgumentNullException(nameof(overview));
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _source = source ?? throw new ArgumentNullException(nameof(source));
         _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
         ArgumentNullException.ThrowIfNull(stepEvents);
 
@@ -359,7 +370,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
     {
         base.OnInitializeInDesignMode();
         CompanyLabel = "Schroder";
-        YrDbStatusText = "configured";
+        SourceStatusText = "configured";
         ReadAtText = "2026-11-30 08:04";
         var nav = new DateTimeOffset(2026, 11, 27, 0, 0, 0, TimeSpan.Zero);
         var prev = new DateTimeOffset(2026, 11, 20, 0, 0, 0, TimeSpan.Zero);
@@ -437,9 +448,9 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
             ReadAtText = overview.ReadAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
             HasLoaded = true;
 
-            SourceProblemIsError = string.IsNullOrWhiteSpace(_options?.YieldRaccoonDbPath);
+            SourceProblemIsError = _source is { IsConfigured: false };
             SourceProblemText = rows.Count > 0 ? null
-                : SourceProblemIsError ? "YieldRaccoon DB path is empty. Set it in Settings."
+                : SourceProblemIsError ? $"{_source!.Name} is not set. Set it in Settings."
                 : string.IsNullOrWhiteSpace(_options?.CompanyFilter) ? "YieldRaccoon has no funds."
                 : $"No fund from \"{_options!.CompanyFilter}\" in YieldRaccoon. The filter is set in Settings.";
 
@@ -490,9 +501,10 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
 
     private void ShowSource()
     {
-        if (_options is null) return;
+        if (_options is null || _source is null) return;
         CompanyLabel = string.IsNullOrWhiteSpace(_options.CompanyFilter) ? "All companies" : _options.CompanyFilter;
-        YrDbStatusText = string.IsNullOrWhiteSpace(_options.YieldRaccoonDbPath) ? "not set" : "configured";
+        SourceName = _source.Name;
+        SourceStatusText = _source.IsConfigured ? "configured" : "not set";
     }
 
     #endregion

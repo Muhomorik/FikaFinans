@@ -1,9 +1,11 @@
 using Autofac;
 using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Application.Settings;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Infrastructure.Pipeline.Signals;
 using FikaFinans.Infrastructure.Storage.AzureDataTables;
 using FikaFinans.Infrastructure.Storage.Sqlite;
+using FikaFinans.Infrastructure.YieldRaccoon;
 using NLog;
 
 namespace FikaFinans.Infrastructure.DependencyInjection;
@@ -13,7 +15,8 @@ namespace FikaFinans.Infrastructure.DependencyInjection;
 /// implementation per backend; the host's enums pick which one is resolved.
 /// </summary>
 /// <remarks>
-/// The host registers <see cref="NavSyncOptions"/> and <see cref="TimeProvider"/>; with
+/// The host registers <see cref="NavSyncOptions"/> (the company filter),
+/// <see cref="YieldRaccoonSettings"/> (one section per source) and <see cref="TimeProvider"/>; with
 /// <see cref="PipelineStore.Sqlite"/> it also registers the bank <c>IDbContextFactory</c>.
 /// Only the chosen keys are ever resolved, so the other backends' dependencies may be missing.
 /// </remarks>
@@ -30,14 +33,26 @@ public sealed class NavSyncModule(PipelineStore storage, YieldRaccoonSource yiel
 
     private void RegisterYieldRaccoonSources(ContainerBuilder builder)
     {
+        // Each source's options come from its own section of the host's YieldRaccoonSettings.
+        builder.Register(ctx => YieldRaccoonSourceConfig.DbOptions(ctx.Resolve<YieldRaccoonSettings>()))
+            .As<YieldRaccoonDbOptions>()
+            .SingleInstance();
+        builder.Register(ctx => YieldRaccoonSourceConfig.BackendOptions(ctx.Resolve<YieldRaccoonSettings>()))
+            .As<YieldRaccoonBackendOptions>()
+            .SingleInstance();
+        builder.Register(ctx => YieldRaccoonSourceConfig.Describe(yieldRaccoon, ctx.Resolve<YieldRaccoonSettings>()))
+            .As<NavSourceInfo>()
+            .SingleInstance();
+
         builder.Register(ctx => new YieldRaccoonSqliteNavProvider(
                 LogManager.GetLogger(nameof(YieldRaccoonSqliteNavProvider)),
-                ctx.Resolve<NavSyncOptions>()))
+                ctx.Resolve<YieldRaccoonDbOptions>()))
             .Keyed<ILatestNavProvider>(YieldRaccoonSource.Sqlite)
             .SingleInstance();
 
-        builder.Register(_ => new YieldRaccoonBackendNavProvider(
-                LogManager.GetLogger(nameof(YieldRaccoonBackendNavProvider))))
+        builder.Register(ctx => new YieldRaccoonBackendNavProvider(
+                LogManager.GetLogger(nameof(YieldRaccoonBackendNavProvider)),
+                ctx.Resolve<YieldRaccoonBackendOptions>()))
             .Keyed<ILatestNavProvider>(YieldRaccoonSource.Backend)
             .SingleInstance();
 
