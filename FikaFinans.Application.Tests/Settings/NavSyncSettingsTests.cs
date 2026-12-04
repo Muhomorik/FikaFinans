@@ -4,9 +4,10 @@ using FikaFinans.Application.Settings;
 namespace FikaFinans.Application.Tests.Settings;
 
 [TestFixture]
+[TestOf(typeof(NavSyncSettings))]
 public sealed class NavSyncSettingsTests
 {
-    // Mirrors the options JsonAppSettingsStore persists with.
+    // Mirrors the options the JSON settings stores persist with.
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
@@ -16,6 +17,7 @@ public sealed class NavSyncSettingsTests
     [Test]
     public void AppSettings_NavSyncSection_RoundTripsThroughCamelCaseJson()
     {
+        // Arrange
         var original = new AppSettings
         {
             NavSync = new NavSyncSettings
@@ -25,9 +27,11 @@ public sealed class NavSyncSettingsTests
             },
         };
 
+        // Act
         var json = JsonSerializer.Serialize(original, Options);
         var loaded = JsonSerializer.Deserialize<AppSettings>(json, Options)!;
 
+        // Assert
         Assert.Multiple(() =>
         {
             Assert.That(json, Does.Contain("navSync"), "section serializes as camelCase");
@@ -37,14 +41,32 @@ public sealed class NavSyncSettingsTests
     }
 
     [Test]
-    public void AppSettings_NavSync_DefaultsToEmpty()
+    public void New_NothingSet_CompanyFilterIsSchroder()
     {
-        var settings = new AppSettings();
+        // Act
+        var settings = new NavSyncSettings();
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(settings.NavSync.YieldRaccoonDbPath, Is.Empty);
-            Assert.That(settings.NavSync.CompanyFilter, Is.Empty);
-        });
+        // Assert
+        Assert.That(settings.CompanyFilter, Is.EqualTo("Schroder"));
+    }
+
+    [Test]
+    public void Deserialize_CompanyFilterMissing_FallsBackToSchroder()
+    {
+        // Act
+        var settings = JsonSerializer.Deserialize<NavSyncSettings>("{}", Options)!;
+
+        // Assert
+        Assert.That(settings.CompanyFilter, Is.EqualTo("Schroder"));
+    }
+
+    [Test]
+    public void Deserialize_CompanyFilterExplicitlyEmpty_KeepsEmptyForAllCompanies()
+    {
+        // Act
+        var settings = JsonSerializer.Deserialize<NavSyncSettings>("""{ "companyFilter": "" }""", Options)!;
+
+        // Assert
+        Assert.That(settings.CompanyFilter, Is.Empty);
     }
 }
