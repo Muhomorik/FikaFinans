@@ -28,6 +28,8 @@ Small JSON files, camelCase, rewritten whole on save. Apply on restart.
 | `yieldraccoon.json` | where YieldRaccoon data is read from, one section per source: `sqlite.yieldRaccoonDbPath`, `backend.baseUrl`, `backend.apiKey` | `JsonYieldRaccoonSettingsStore` | written empty, so the source reports "not set" |
 | `foundry-files.json` | the Foundry file uploads the app already made | `FoundryFileStore` | recreated as files are uploaded |
 
+`navsync.json` and `yieldraccoon.json` are both edited on **Settings → NAV Sync**, in two separate groups. The active YieldRaccoon source is shown there but set in code.
+
 **The filter and the source are separate on purpose.** `navsync.json` says *which* funds; `yieldraccoon.json` says *where* their data comes from. Neither file mentions the other's values.
 
 How missing or broken data is handled:

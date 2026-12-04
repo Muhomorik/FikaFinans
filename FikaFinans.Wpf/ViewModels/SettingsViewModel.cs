@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Input;
 using DevExpress.Mvvm;
+using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Schedules;
 using FikaFinans.Application.Settings;
 using FikaFinans.Domain.Models;
@@ -25,8 +26,15 @@ public sealed class SettingsViewModel : ViewModelBase
     private string _dbPath = string.Empty;
     private string _backendApiUrl = string.Empty;
     private string _backendApiKey = string.Empty;
-    private string _navSyncDbPath = string.Empty;
-    private string _navSyncCompany = string.Empty;
+
+    // ── NAV Sync tab: two unrelated files, navsync.json and yieldraccoon.json ──
+    private string _companyFilter = NavSyncSettings.DefaultCompanyFilter;
+    private string _activeYieldRaccoonSource = "YieldRaccoon DB";
+    private string _yieldRaccoonDbPath = string.Empty;
+    private string _yieldRaccoonBackendUrl = string.Empty;
+    private string _yieldRaccoonBackendApiKey = string.Empty;
+    private string _navSyncFilePath = string.Empty;
+    private string _yieldRaccoonFilePath = string.Empty;
 
     // ── Models tab ────────────────────────────────────────────────
     private string? _selectedModelId;
@@ -61,11 +69,26 @@ public sealed class SettingsViewModel : ViewModelBase
     public string BackendApiUrl { get => _backendApiUrl; set => SetProperty(ref _backendApiUrl, value, nameof(BackendApiUrl)); }
     public string BackendApiKey { get => _backendApiKey; set => SetProperty(ref _backendApiKey, value, nameof(BackendApiKey)); }
 
-    /// <summary>Read-only path to YieldRacoon's SQLite DB (local NAV-change detection source).</summary>
-    public string NavSyncDbPath { get => _navSyncDbPath; set => SetProperty(ref _navSyncDbPath, value, nameof(NavSyncDbPath)); }
+    /// <summary>Which company's funds NAV Sync and the pipeline look at (exact, case-insensitive); empty = all.</summary>
+    public string CompanyFilter { get => _companyFilter; set => SetProperty(ref _companyFilter, value, nameof(CompanyFilter)); }
 
-    /// <summary>Company filter for local NAV-change detection (exact, case-insensitive; e.g. "Schroder").</summary>
-    public string NavSyncCompany { get => _navSyncCompany; set => SetProperty(ref _navSyncCompany, value, nameof(NavSyncCompany)); }
+    /// <summary>The YieldRaccoon source this app reads, e.g. "YieldRaccoon DB". Fixed in App.xaml.cs, so read-only here.</summary>
+    public string ActiveYieldRaccoonSource { get => _activeYieldRaccoonSource; private set => SetProperty(ref _activeYieldRaccoonSource, value, nameof(ActiveYieldRaccoonSource)); }
+
+    /// <summary>Path to YieldRaccoon's local database, opened read-only (the SQLite source).</summary>
+    public string YieldRaccoonDbPath { get => _yieldRaccoonDbPath; set => SetProperty(ref _yieldRaccoonDbPath, value, nameof(YieldRaccoonDbPath)); }
+
+    /// <summary>Base URL of the YieldRaccoon backend's HTTP API (the Backend source).</summary>
+    public string YieldRaccoonBackendUrl { get => _yieldRaccoonBackendUrl; set => SetProperty(ref _yieldRaccoonBackendUrl, value, nameof(YieldRaccoonBackendUrl)); }
+
+    /// <summary>API key for the YieldRaccoon backend (the Backend source).</summary>
+    public string YieldRaccoonBackendApiKey { get => _yieldRaccoonBackendApiKey; set => SetProperty(ref _yieldRaccoonBackendApiKey, value, nameof(YieldRaccoonBackendApiKey)); }
+
+    /// <summary>Where the company filter is stored (navsync.json).</summary>
+    public string NavSyncFilePath { get => _navSyncFilePath; private set => SetProperty(ref _navSyncFilePath, value, nameof(NavSyncFilePath)); }
+
+    /// <summary>Where the YieldRaccoon source settings are stored (yieldraccoon.json).</summary>
+    public string YieldRaccoonFilePath { get => _yieldRaccoonFilePath; private set => SetProperty(ref _yieldRaccoonFilePath, value, nameof(YieldRaccoonFilePath)); }
 
     public ObservableCollection<ModelDeploymentEntryViewModel> Deployments { get; } = new();
 
@@ -115,15 +138,20 @@ public sealed class SettingsViewModel : ViewModelBase
         IAppSettingsStore store,
         INavSyncSettingsStore navSyncStore,
         IYieldRaccoonSettingsStore yieldRaccoonStore,
+        NavSourceInfo yieldRaccoonSource,
         IScheduleWriter scheduleWriter,
         ILogger logger) : this()
     {
+        ArgumentNullException.ThrowIfNull(yieldRaccoonSource);
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _navSyncStore = navSyncStore ?? throw new ArgumentNullException(nameof(navSyncStore));
         _yieldRaccoonStore = yieldRaccoonStore ?? throw new ArgumentNullException(nameof(yieldRaccoonStore));
         _scheduleWriter = scheduleWriter ?? throw new ArgumentNullException(nameof(scheduleWriter));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         SettingsFilePath = store.SettingsFilePath;
+        NavSyncFilePath = navSyncStore.FilePath;
+        YieldRaccoonFilePath = yieldRaccoonStore.FilePath;
+        ActiveYieldRaccoonSource = yieldRaccoonSource.Name;
         LoadFromStore();
     }
 
@@ -136,7 +164,7 @@ public sealed class SettingsViewModel : ViewModelBase
         BrowseInputsCommand = new DelegateCommand(() => BrowseFolder(v => YieldRaccoonInputs = v));
         BrowseOutputsCommand = new DelegateCommand(() => BrowseFolder(v => StepOutputs = v));
         BrowseDatabaseLocationCommand = new DelegateCommand(() => BrowseDatabaseFile(v => DbPath = v, DbPath));
-        BrowseYieldRaccoonDbCommand = new DelegateCommand(() => BrowseOpenDatabaseFile(v => NavSyncDbPath = v, NavSyncDbPath));
+        BrowseYieldRaccoonDbCommand = new DelegateCommand(() => BrowseOpenDatabaseFile(v => YieldRaccoonDbPath = v, YieldRaccoonDbPath));
         BrowseAnalyticsJsonCommand = new DelegateCommand(() => BrowseFolder(v => AnalyticsJson = v));
         BrowseExamplesCommand = new DelegateCommand(() => BrowseFolder(v => Examples = v));
         OpenSettingsLocationCommand = new DelegateCommand(OnOpenSettingsLocation);
@@ -167,6 +195,10 @@ public sealed class SettingsViewModel : ViewModelBase
         SelectedModelId = "gpt-5.4";
         SettingsFilePath = @"%LOCALAPPDATA%\FikaFinans\settings.json";
         YieldRaccoonInputs = @"C:\Repos\FikaFinans\FikaFinans.InfrastructureV2.Tests\docs\inputs";
+        CompanyFilter = NavSyncSettings.DefaultCompanyFilter;
+        YieldRaccoonDbPath = @"C:\YieldRaccoon\YieldRaccoon.db";
+        NavSyncFilePath = @"%LOCALAPPDATA%\FikaFinans\navsync.json";
+        YieldRaccoonFilePath = @"%LOCALAPPDATA%\FikaFinans\yieldraccoon.json";
     }
 
     private void LoadFromStore()
@@ -178,8 +210,7 @@ public sealed class SettingsViewModel : ViewModelBase
         DbPath = s.Database.Path;
         BackendApiUrl = s.Database.BackendApiUrl;
         BackendApiKey = s.Database.BackendApiKey;
-        NavSyncDbPath = _yieldRaccoonStore?.Load().Sqlite.YieldRaccoonDbPath ?? string.Empty;
-        NavSyncCompany = _navSyncStore?.Load().CompanyFilter ?? NavSyncSettings.DefaultCompanyFilter;
+        LoadNavSyncTab();
 
         Deployments.Clear();
         foreach (var d in s.Models.Deployments)
@@ -214,8 +245,7 @@ public sealed class SettingsViewModel : ViewModelBase
         {
             var settings = BuildSettings();
             _store.Save(settings);
-            _navSyncStore?.Save(new NavSyncSettings { CompanyFilter = NavSyncCompany });
-            SaveYieldRaccoonDbPath();
+            SaveNavSyncTab();
             _scheduleWriter?.ApplySchedules(settings.Schedules);
             _logger?.Info("Settings saved");
             GetService<ICurrentWindowService>()?.Close();
@@ -286,14 +316,33 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     };
 
-    // Only the SQLite section is edited here; the other sources' sections are kept as they are.
-    private void SaveYieldRaccoonDbPath()
+    // The NAV Sync tab edits two unrelated files: the filter and the YieldRaccoon sources.
+    private void LoadNavSyncTab()
     {
-        if (_yieldRaccoonStore is null) return;
-        var current = _yieldRaccoonStore.Load();
-        _yieldRaccoonStore.Save(current with
+        if (_navSyncStore is not null)
+            CompanyFilter = _navSyncStore.Load().CompanyFilter;
+
+        if (_yieldRaccoonStore is not null)
         {
-            Sqlite = current.Sqlite with { YieldRaccoonDbPath = NavSyncDbPath }
+            var yr = _yieldRaccoonStore.Load();
+            YieldRaccoonDbPath = yr.Sqlite.YieldRaccoonDbPath;
+            YieldRaccoonBackendUrl = yr.Backend.BaseUrl;
+            YieldRaccoonBackendApiKey = yr.Backend.ApiKey;
+        }
+    }
+
+    private void SaveNavSyncTab()
+    {
+        _navSyncStore?.Save(new NavSyncSettings { CompanyFilter = CompanyFilter?.Trim() ?? string.Empty });
+
+        _yieldRaccoonStore?.Save(new YieldRaccoonSettings
+        {
+            Sqlite = new YieldRaccoonDbSettings { YieldRaccoonDbPath = YieldRaccoonDbPath?.Trim() ?? string.Empty },
+            Backend = new YieldRaccoonBackendSettings
+            {
+                BaseUrl = YieldRaccoonBackendUrl?.Trim() ?? string.Empty,
+                ApiKey = YieldRaccoonBackendApiKey ?? string.Empty,
+            },
         });
     }
 

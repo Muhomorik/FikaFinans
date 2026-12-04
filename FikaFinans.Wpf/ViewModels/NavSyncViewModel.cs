@@ -450,9 +450,9 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
 
             SourceProblemIsError = _source is { IsConfigured: false };
             SourceProblemText = rows.Count > 0 ? null
-                : SourceProblemIsError ? $"{_source!.Name} is not set. Set it in Settings."
+                : SourceProblemIsError ? $"{_source!.Name} is not set. Set it in Settings → NAV Sync."
                 : string.IsNullOrWhiteSpace(_options?.CompanyFilter) ? "YieldRaccoon has no funds."
-                : $"No fund from \"{_options!.CompanyFilter}\" in YieldRaccoon. The filter is set in Settings.";
+                : $"No fund from \"{_options!.CompanyFilter}\" in YieldRaccoon. The filter is set in Settings → NAV Sync.";
 
             Log($"Refresh: {rows.Count} funds, {Count(NavSyncFundGroup.WillRaise)} will raise.");
         }

@@ -119,32 +119,113 @@
                                      mah:ControlsHelper.CornerRadius="4"
                                      mahShared:PasswordBoxBindingBehavior.Password="{Binding BackendApiKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
 
-                        <TextBlock Text="YieldRaccoon database (NAV sync, read-only)"
-                                   Style="{StaticResource ff.SubheaderStyle}"
-                                   Margin="{StaticResource ff.SectionSpacing}"/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="8"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0"
-                                     Text="{Binding NavSyncDbPath, UpdateSourceTrigger=PropertyChanged}"
-                                     mah:TextBoxHelper.Watermark="Path to YieldRaccoon.db (empty disables NAV sync)"
-                                     mah:ControlsHelper.CornerRadius="4"/>
-                            <Button Grid.Column="2"
-                                    Command="{Binding BrowseYieldRaccoonDbCommand}"
-                                    Style="{StaticResource ff.ButtonStyle}"
-                                    Padding="12,4"
-                                    Content="Browse…"/>
-                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
 
-                        <TextBlock Text="NAV sync company filter"
-                                   Style="{StaticResource ff.SubheaderStyle}"
-                                   Margin="{StaticResource ff.SubsectionSpacing}"/>
-                        <TextBox Text="{Binding NavSyncCompany, UpdateSourceTrigger=PropertyChanged}"
-                                 mah:TextBoxHelper.Watermark="e.g. Schroder (empty = all companies)"
-                                 mah:ControlsHelper.CornerRadius="4"/>
+            <TabItem Header="NAV Sync"
+                     Tag="&#xE71C;"
+                     HeaderTemplate="{StaticResource ff.TabHeaderWithIcon}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16" MaxWidth="500">
+
+                        <!-- Filter: WHICH funds. Saved to navsync.json, unrelated to the source below. -->
+                        <Border Style="{StaticResource ff.PanelControlStyle}" Padding="12">
+                            <StackPanel>
+                                <TextBlock Text="Filter"
+                                           Style="{StaticResource ff.BodyStrongStyle}"/>
+                                <TextBlock Text="Which company's funds NAV Sync and the pipeline look at."
+                                           Style="{StaticResource ff.SmallStyle}"
+                                           Foreground="{StaticResource ff.MutedTextBrush}"
+                                           TextWrapping="Wrap"
+                                           Margin="{StaticResource ff.CompactSpacing}"/>
+
+                                <TextBlock Text="Company"
+                                           Style="{StaticResource ff.SubheaderStyle}"
+                                           Margin="{StaticResource ff.SubsectionSpacing}"/>
+                                <TextBox Text="{Binding CompanyFilter, UpdateSourceTrigger=PropertyChanged}"
+                                         mah:TextBoxHelper.Watermark="Empty = all companies"
+                                         mah:ControlsHelper.CornerRadius="4"/>
+                                <TextBlock Text="Exact name, case-insensitive. Schroder when nothing is saved."
+                                           Style="{StaticResource ff.SmallStyle}"
+                                           Foreground="{StaticResource ff.MutedTextBrush}"
+                                           TextWrapping="Wrap"
+                                           Margin="{StaticResource ff.CompactSpacing}"/>
+
+                                <TextBlock Text="{Binding NavSyncFilePath, StringFormat='Saved to {0}'}"
+                                           Style="{StaticResource ff.SmallStyle}"
+                                           Foreground="{StaticResource ff.MutedTextBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding NavSyncFilePath}"
+                                           Margin="{StaticResource ff.SubsectionSpacing}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- YieldRaccoon source: WHERE fund data comes from. Saved to yieldraccoon.json. -->
+                        <Border Style="{StaticResource ff.PanelControlStyle}" Padding="12"
+                                Margin="{StaticResource ff.SectionSpacing}">
+                            <StackPanel>
+                                <TextBlock Text="YieldRaccoon source"
+                                           Style="{StaticResource ff.BodyStrongStyle}"/>
+                                <TextBlock Text="Where fund and NAV data is read from. Each source has its own settings; only the active one is used."
+                                           Style="{StaticResource ff.SmallStyle}"
+                                           Foreground="{StaticResource ff.MutedTextBrush}"
+                                           TextWrapping="Wrap"
+                                           Margin="{StaticResource ff.CompactSpacing}"/>
+
+                                <StackPanel Orientation="Horizontal" Margin="{StaticResource ff.SubsectionSpacing}">
+                                    <TextBlock Text="Active source: "
+                                               Style="{StaticResource ff.SmallStyle}"
+                                               Foreground="{StaticResource ff.MutedTextBrush}"/>
+                                    <TextBlock Text="{Binding ActiveYieldRaccoonSource}"
+                                               Style="{StaticResource ff.SmallStyle}"
+                                               FontWeight="SemiBold"
+                                               ToolTip="Set in code (App.xaml.cs), not here."/>
+                                </StackPanel>
+
+                                <TextBlock Text="YieldRaccoon database (read-only)"
+                                           Style="{StaticResource ff.SubheaderStyle}"
+                                           Margin="{StaticResource ff.SubsectionSpacing}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0"
+                                             Text="{Binding YieldRaccoonDbPath, UpdateSourceTrigger=PropertyChanged}"
+                                             mah:TextBoxHelper.Watermark="Path to YieldRaccoon.db (empty = not set)"
+                                             mah:ControlsHelper.CornerRadius="4"/>
+                                    <Button Grid.Column="2"
+                                            Command="{Binding BrowseYieldRaccoonDbCommand}"
+                                            Style="{StaticResource ff.ButtonStyle}"
+                                            Padding="12,4"
+                                            Content="Browse…"/>
+                                </Grid>
+
+                                <TextBlock Text="YieldRaccoon backend URL"
+                                           Style="{StaticResource ff.SubheaderStyle}"
+                                           Margin="{StaticResource ff.SubsectionSpacing}"/>
+                                <TextBox Text="{Binding YieldRaccoonBackendUrl, UpdateSourceTrigger=PropertyChanged}"
+                                         mah:TextBoxHelper.Watermark="https://… (empty = not set)"
+                                         mah:ControlsHelper.CornerRadius="4"/>
+
+                                <TextBlock Text="YieldRaccoon backend API key"
+                                           Style="{StaticResource ff.SubheaderStyle}"
+                                           Margin="{StaticResource ff.SubsectionSpacing}"/>
+                                <PasswordBox Style="{StaticResource MahApps.Styles.PasswordBox.Win8}"
+                                             mah:TextBoxHelper.Watermark="API key (optional)"
+                                             mah:ControlsHelper.CornerRadius="4"
+                                             mahShared:PasswordBoxBindingBehavior.Password="{Binding YieldRaccoonBackendApiKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                <TextBlock Text="{Binding YieldRaccoonFilePath, StringFormat='Saved to {0}'}"
+                                           Style="{StaticResource ff.SmallStyle}"
+                                           Foreground="{StaticResource ff.MutedTextBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding YieldRaccoonFilePath}"
+                                           Margin="{StaticResource ff.SubsectionSpacing}"/>
+                            </StackPanel>
+                        </Border>
 
                     </StackPanel>
                 </ScrollViewer>
