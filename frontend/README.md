@@ -23,6 +23,12 @@
 > TypeScript is held at 6.0 because `eslint-config-next` 16.5 supports TypeScript `<6.1`, and ESLint at 9 because
 > `eslint-plugin-react` doesn't support ESLint 10 yet.
 
+## 🎨 Design System
+
+The UI follows **Nordic Financial Editorial**: parchment and cinnamon by day, espresso and gold by night,
+Cormorant Garamond headlines over Outfit body text. Read [DESIGN.md](DESIGN.md) before adding UI. It covers the
+colour rules, WCAG 2.2 AA contrast requirements, typography, layout and component recipes.
+
 ## 🚀 Quick Start
 
 Prerequisite: Node.js 24.15 or later (required by Vitest 5 and jsdom 31).
@@ -66,8 +72,11 @@ The page pings the backend on load. With the Function App stopped it shows **Bac
 frontend/
 ├── app/                      # App Router entry (layout, page, globals.css)
 ├── components/
-│   ├── ui/                   # shadcn primitives (button, ...)
+│   ├── ui/                   # shadcn primitives (button, badge, card, separator, skeleton)
 │   ├── backend-status.tsx    # Ping panel
+│   ├── section-header.tsx    # Editorial section opener
+│   ├── site-header.tsx       # Sticky top bar with logo lockup
+│   ├── site-footer.tsx
 │   ├── theme-provider.tsx    # next-themes + Lenis
 │   └── theme-toggle.tsx
 ├── lib/

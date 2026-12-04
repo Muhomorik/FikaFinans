@@ -45,7 +45,7 @@ export function BackendStatus() {
   return (
     <section
       aria-label="Backend status"
-      className="flex items-center justify-between gap-4 rounded-lg border bg-card p-4"
+      className="flex items-center justify-between gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10"
     >
       <div className="flex items-center gap-3">
         <span

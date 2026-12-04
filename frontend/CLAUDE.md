@@ -2,6 +2,13 @@
 
 @AGENTS.md
 
+## Design system
+
+All UI follows the "Nordic Financial Editorial" design system. Its rules are below and its tokens are in
+[app/globals.css](app/globals.css). Use the tokens and recipes; don't invent colours, shadows or fonts.
+
+@DESIGN.md
+
 ## Current scope: ping only
 
 - The only backend call is `GET /api/ping` ([lib/api.ts](lib/api.ts)). It shows whether the Function App is reachable.
