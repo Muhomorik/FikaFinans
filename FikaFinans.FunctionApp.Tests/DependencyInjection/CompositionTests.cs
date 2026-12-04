@@ -7,6 +7,7 @@ using FikaFinans.FunctionApp.Api;
 using FikaFinans.FunctionApp.Dtos.Application;
 using FikaFinans.Infrastructure.Pipeline.Signals;
 using FikaFinans.Infrastructure.Storage.AzureDataTables;
+using FikaFinans.Infrastructure.YieldRaccoon;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -26,12 +27,17 @@ public sealed class CompositionTests
 {
     private AutofacServiceProvider _provider = null!;
 
+    // Env vars like NavSync__CompanyFilter arrive in IConfiguration as NavSync:CompanyFilter.
     [SetUp]
-    public void SetUp()
+    public void SetUp() => _provider = Build(new Dictionary<string, string?> { ["NavSync:CompanyFilter"] = "Schroder" });
+
+    [TearDown]
+    public void TearDown() => _provider.Dispose();
+
+    /// <summary>The container the host builds, from the given app settings.</summary>
+    private static AutofacServiceProvider Build(Dictionary<string, string?> settings)
     {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["NavSync:CompanyFilter"] = "Schroder" })
-            .Build();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 
         var services = new ServiceCollection();
         services.AddLogging();
@@ -41,11 +47,15 @@ public sealed class CompositionTests
         builder.Populate(services);
         Program.RegisterServices(builder, configuration);
 
-        _provider = new AutofacServiceProvider(builder.Build());
+        return new AutofacServiceProvider(builder.Build());
     }
 
-    [TearDown]
-    public void TearDown() => _provider.Dispose();
+    /// <summary>Swaps the SetUp container for one built from <paramref name="settings"/>.</summary>
+    private void Rebuild(Dictionary<string, string?> settings)
+    {
+        _provider.Dispose();
+        _provider = Build(settings);
+    }
 
     [Test]
     public void RegisterServices_FunctionAppSources_ResolveAzureTypes()
@@ -62,11 +72,82 @@ public sealed class CompositionTests
     [Test]
     public void RegisterServices_NavSyncSection_BindsOptions()
     {
+        // Arrange
+        Rebuild(new Dictionary<string, string?> { ["NavSync:CompanyFilter"] = "Carnegie" });
+
+        // Act
+        var options = _provider.GetRequiredService<NavSyncOptions>();
+
+        // Assert
+        Assert.That(options.CompanyFilter, Is.EqualTo("Carnegie"));
+    }
+
+    [Test]
+    public void RegisterServices_NoNavSyncSection_CompanyFilterIsSchroder()
+    {
+        // Arrange
+        Rebuild([]);
+
         // Act
         var options = _provider.GetRequiredService<NavSyncOptions>();
 
         // Assert
         Assert.That(options.CompanyFilter, Is.EqualTo("Schroder"));
+    }
+
+    [Test]
+    public void RegisterServices_CompanyFilterExplicitlyEmpty_KeepsEmptyForAllCompanies()
+    {
+        // Arrange
+        Rebuild(new Dictionary<string, string?> { ["NavSync:CompanyFilter"] = "" });
+
+        // Act
+        var options = _provider.GetRequiredService<NavSyncOptions>();
+
+        // Assert
+        Assert.That(options.CompanyFilter, Is.Empty);
+    }
+
+    [Test]
+    public void RegisterServices_YieldRaccoonBackendSection_ReachesBackendOptions()
+    {
+        // Arrange
+        Rebuild(new Dictionary<string, string?>
+        {
+            ["YieldRaccoon:Backend:BaseUrl"] = "https://yr.example",
+            ["YieldRaccoon:Backend:ApiKey"] = "yr-key",
+        });
+
+        // Act
+        var options = _provider.GetRequiredService<YieldRaccoonBackendOptions>();
+        var source = _provider.GetRequiredService<NavSourceInfo>();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(options.BaseUrl, Is.EqualTo("https://yr.example"));
+            Assert.That(options.ApiKey, Is.EqualTo("yr-key"));
+            Assert.That(source.IsConfigured, Is.True);
+        });
+    }
+
+    [Test]
+    public void RegisterServices_NoYieldRaccoonSection_BackendIsNotConfigured()
+    {
+        // Arrange
+        Rebuild([]);
+
+        // Act
+        var options = _provider.GetRequiredService<YieldRaccoonBackendOptions>();
+        var source = _provider.GetRequiredService<NavSourceInfo>();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(options.BaseUrl, Is.Empty);
+            Assert.That(options.ApiKey, Is.Empty);
+            Assert.That(source.IsConfigured, Is.False);
+        });
     }
 
     [Test]

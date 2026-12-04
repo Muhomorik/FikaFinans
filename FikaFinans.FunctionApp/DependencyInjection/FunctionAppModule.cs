@@ -35,6 +35,11 @@ public sealed class FunctionAppModule(IConfiguration configuration) : Autofac.Mo
             .SingleInstance();
     }
 
-    private static NavSyncOptions ReadNavSyncOptions(IConfiguration configuration) =>
-        new() { CompanyFilter = configuration.GetSection(NavSyncSection)["CompanyFilter"] ?? string.Empty };
+    // Binds the same NavSyncSettings WPF stores, so the default lives in one place:
+    // a missing key keeps the record's Schroder; an explicit empty value means all companies.
+    private static NavSyncOptions ReadNavSyncOptions(IConfiguration configuration)
+    {
+        var settings = configuration.GetSection(NavSyncSection).Get<NavSyncSettings>() ?? new NavSyncSettings();
+        return new NavSyncOptions { CompanyFilter = settings.CompanyFilter ?? NavSyncSettings.DefaultCompanyFilter };
+    }
 }

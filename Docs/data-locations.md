@@ -90,7 +90,7 @@ The Function App reads settings from **App Settings** in Azure, or `local.settin
 
 | Setting | Same as WPF's | Missing |
 | --- | --- | --- |
-| `NavSync__CompanyFilter` | `navsync.json` → `companyFilter` | all companies today; `Schroder` is planned |
+| `NavSync__CompanyFilter` | `navsync.json` → `companyFilter` | `Schroder`; set it empty for all companies |
 | `YieldRaccoon__Backend__BaseUrl` | `yieldraccoon.json` → `backend.baseUrl` | the backend source reports "not set" |
 | `YieldRaccoon__Backend__ApiKey` | `yieldraccoon.json` → `backend.apiKey` | empty |
 
