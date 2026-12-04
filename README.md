@@ -231,6 +231,8 @@ FikaFinans/
 
 | Document | Purpose |
 | --- | --- |
+| [Docs/data-locations.md](Docs/data-locations.md) | Where every settings file, database, input and log lives, for WPF and the Function App |
+| [Docs/pipeline-data.md](Docs/pipeline-data.md) | The pipeline tables, column by column, and each step's configuration |
 | [Docs/backend-nav-sync-plan.md](Docs/backend-nav-sync-plan.md) | Azure Functions + Queue Storage + Progress Table design |
 | [Docs/storage-migration-plan.md](Docs/storage-migration-plan.md) | Pluggable SQLite ↔ Azure Tables behind one repository interface |
 | [Docs/analytics-json-migration-plan.md](Docs/analytics-json-migration-plan.md) | Step 03 input migration from files to live KanelBrief API |
