@@ -5,7 +5,8 @@ namespace FikaFinans.Application.Settings;
 /// <summary>
 /// The NAV Sync rule: which company's funds the sync and the pipeline look at.
 /// Knows nothing about where fund data comes from — that is <see cref="YieldRaccoonSettings"/>.
-/// Built into <c>NavSyncOptions</c> at DI composition.
+/// Stored on its own (<c>navsync.json</c> in WPF, the <c>NavSync</c> section in the Function
+/// App) and built into <c>NavSyncOptions</c> at DI composition.
 /// </summary>
 [DebuggerDisplay("CompanyFilter = {CompanyFilter,nq}")]
 public sealed record NavSyncSettings
@@ -19,11 +20,4 @@ public sealed record NavSyncSettings
     /// an explicit empty value considers all companies.
     /// </summary>
     public string CompanyFilter { get; init; } = DefaultCompanyFilter;
-
-    /// <summary>
-    /// Legacy: where <c>settings.json</c> kept the YieldRaccoon DB path. Only read to
-    /// migrate it into <see cref="YieldRaccoonDbSettings.YieldRaccoonDbPath"/>; removed
-    /// once the settings files are split.
-    /// </summary>
-    public string YieldRaccoonDbPath { get; init; } = string.Empty;
 }

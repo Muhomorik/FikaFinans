@@ -15,6 +15,8 @@ namespace FikaFinans.Wpf.ViewModels;
 public sealed class SettingsViewModel : ViewModelBase
 {
     private readonly IAppSettingsStore? _store;
+    private readonly INavSyncSettingsStore? _navSyncStore;
+    private readonly IYieldRaccoonSettingsStore? _yieldRaccoonStore;
     private readonly IScheduleWriter? _scheduleWriter;
     private readonly ILogger? _logger;
 
@@ -109,9 +111,16 @@ public sealed class SettingsViewModel : ViewModelBase
     public ICommand AddModelCommand { get; }
     public ICommand RemoveModelCommand { get; }
 
-    public SettingsViewModel(IAppSettingsStore store, IScheduleWriter scheduleWriter, ILogger logger) : this()
+    public SettingsViewModel(
+        IAppSettingsStore store,
+        INavSyncSettingsStore navSyncStore,
+        IYieldRaccoonSettingsStore yieldRaccoonStore,
+        IScheduleWriter scheduleWriter,
+        ILogger logger) : this()
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
+        _navSyncStore = navSyncStore ?? throw new ArgumentNullException(nameof(navSyncStore));
+        _yieldRaccoonStore = yieldRaccoonStore ?? throw new ArgumentNullException(nameof(yieldRaccoonStore));
         _scheduleWriter = scheduleWriter ?? throw new ArgumentNullException(nameof(scheduleWriter));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         SettingsFilePath = store.SettingsFilePath;
@@ -169,8 +178,8 @@ public sealed class SettingsViewModel : ViewModelBase
         DbPath = s.Database.Path;
         BackendApiUrl = s.Database.BackendApiUrl;
         BackendApiKey = s.Database.BackendApiKey;
-        NavSyncDbPath = s.NavSync.YieldRaccoonDbPath;
-        NavSyncCompany = s.NavSync.CompanyFilter;
+        NavSyncDbPath = _yieldRaccoonStore?.Load().Sqlite.YieldRaccoonDbPath ?? string.Empty;
+        NavSyncCompany = _navSyncStore?.Load().CompanyFilter ?? NavSyncSettings.DefaultCompanyFilter;
 
         Deployments.Clear();
         foreach (var d in s.Models.Deployments)
@@ -205,6 +214,8 @@ public sealed class SettingsViewModel : ViewModelBase
         {
             var settings = BuildSettings();
             _store.Save(settings);
+            _navSyncStore?.Save(new NavSyncSettings { CompanyFilter = NavSyncCompany });
+            SaveYieldRaccoonDbPath();
             _scheduleWriter?.ApplySchedules(settings.Schedules);
             _logger?.Info("Settings saved");
             GetService<ICurrentWindowService>()?.Close();
@@ -272,13 +283,19 @@ public sealed class SettingsViewModel : ViewModelBase
         {
             BaseUrl = SyncBaseUrl,
             AuthToken = SyncAuthToken
-        },
-        NavSync = new NavSyncSettings
-        {
-            YieldRaccoonDbPath = NavSyncDbPath,
-            CompanyFilter = NavSyncCompany
         }
     };
+
+    // Only the SQLite section is edited here; the other sources' sections are kept as they are.
+    private void SaveYieldRaccoonDbPath()
+    {
+        if (_yieldRaccoonStore is null) return;
+        var current = _yieldRaccoonStore.Load();
+        _yieldRaccoonStore.Save(current with
+        {
+            Sqlite = current.Sqlite with { YieldRaccoonDbPath = NavSyncDbPath }
+        });
+    }
 
     private static void BrowseFolder(Action<string> setter)
     {

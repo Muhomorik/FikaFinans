@@ -15,7 +15,6 @@ public sealed record AppSettings
     public ScheduleSettings Schedules { get; init; } = new();
     public SyncSettings Sync { get; init; } = new();
     public PipelineSettings Pipeline { get; init; } = new();
-    public NavSyncSettings NavSync { get; init; } = new();
 
     /// <summary>Backward-compat accessor — maps to <see cref="FolderSettings.YieldRaccoonInputs"/>.</summary>
     public string DataFolder => Folders.YieldRaccoonInputs;

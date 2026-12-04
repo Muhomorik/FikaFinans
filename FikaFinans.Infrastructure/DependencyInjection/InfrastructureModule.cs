@@ -140,6 +140,19 @@ public sealed class InfrastructureModule(PipelineStore storage, YieldRaccoonSour
             .As<IAppSettingsStore>()
             .SingleInstance();
 
+        // The NAV Sync filter and the YieldRaccoon source config: two unrelated files next to settings.json.
+        builder.Register(ctx => new JsonNavSyncSettingsStore(
+                LogManager.GetLogger(nameof(JsonNavSyncSettingsStore)),
+                SettingsDirectory(ctx)))
+            .As<INavSyncSettingsStore>()
+            .SingleInstance();
+
+        builder.Register(ctx => new JsonYieldRaccoonSettingsStore(
+                LogManager.GetLogger(nameof(JsonYieldRaccoonSettingsStore)),
+                SettingsDirectory(ctx)))
+            .As<IYieldRaccoonSettingsStore>()
+            .SingleInstance();
+
         builder.RegisterType<WindowsTaskSchedulerWriter>()
             .As<IScheduleWriter>()
             .SingleInstance();
@@ -942,33 +955,30 @@ public sealed class InfrastructureModule(PipelineStore storage, YieldRaccoonSour
     }
 
     /// <summary>
-    /// The host side of NAV Sync, two unrelated settings: <see cref="NavSyncOptions"/> (the
-    /// company filter) and <see cref="YieldRaccoonSettings"/> (where YR data is read from,
-    /// one section per source). Both still come from <c>AppSettings.NavSync</c> until they get
-    /// their own files. The seams themselves (YR provider, IsinProgress repository, signal
-    /// bus, detector) live in <see cref="NavSyncModule"/>, keyed by the backends this module
-    /// was built with. See Docs/backend-nav-sync-plan.md.
+    /// The host side of NAV Sync, two unrelated settings from their own files:
+    /// <see cref="NavSyncOptions"/> (the company filter, <c>navsync.json</c>) and
+    /// <see cref="YieldRaccoonSettings"/> (where YR data is read from, one section per source,
+    /// <c>yieldraccoon.json</c>). The seams themselves (YR provider, IsinProgress repository,
+    /// signal bus, detector) live in <see cref="NavSyncModule"/>, keyed by the backends this
+    /// module was built with. See Docs/backend-nav-sync-plan.md.
     /// </summary>
     private static void RegisterNavSyncServices(ContainerBuilder builder)
     {
         builder.Register(ctx => new NavSyncOptions
             {
-                CompanyFilter = ctx.Resolve<IAppSettingsStore>().Load().NavSync.CompanyFilter,
+                CompanyFilter = ctx.Resolve<INavSyncSettingsStore>().Load().CompanyFilter,
             })
             .As<NavSyncOptions>()
             .SingleInstance();
 
-        // Legacy: settings.json keeps the YR DB path under navSync until the settings files are split.
-        builder.Register(ctx => new YieldRaccoonSettings
-            {
-                Sqlite = new YieldRaccoonDbSettings
-                {
-                    YieldRaccoonDbPath = ctx.Resolve<IAppSettingsStore>().Load().NavSync.YieldRaccoonDbPath,
-                },
-            })
+        builder.Register(ctx => ctx.Resolve<IYieldRaccoonSettingsStore>().Load())
             .As<YieldRaccoonSettings>()
             .SingleInstance();
     }
+
+    /// <summary>The folder holding <c>settings.json</c>; the split-out settings files live beside it.</summary>
+    private static string SettingsDirectory(IComponentContext ctx) =>
+        Path.GetDirectoryName(ctx.Resolve<IAppSettingsStore>().SettingsFilePath)!;
 
     /// <summary>
     /// The Foundry deployment of the model picked in settings — e.g. <c>gpt-5.4-1</c> — or

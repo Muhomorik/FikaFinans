@@ -349,10 +349,11 @@ step that reads them.
 
 | Step | Interface | Current | WPF | Cloud |
 | --- | --- | --- | --- | --- |
-| 1 DataLoader | `NavSyncOptions` — YieldRaccoon DB path, company filter | built from `AppSettings` | unchanged | bound from app settings |
+| 1 DataLoader | `NavSyncOptions` — company filter | `navsync.json` | unchanged | `NavSync__CompanyFilter` |
+| 1 DataLoader | `YieldRaccoonDbOptions` — YieldRaccoon DB path | `yieldraccoon.json` → `sqlite` | unchanged | — the backend source reads `YieldRaccoon__Backend__*` instead |
 | 2 MetricsCalculator | `IStep02MetricsConfigProvider` | none — the agent's `Run` and `StreamingPipelineGateway.LoadMetricsConfig` each read the file | `JsonBackedStep02MetricsConfigProvider` — `config-02-metrics.json` via `IPathsService` | another source — open |
 | 3 MacroAnalyst | `IStep03MacroAnalystPromptsProvider` — system, user template, retry | none — the agent's constructor reads `MacroAnalystPromptsDir` | `FileBackedStep03MacroAnalystPromptsProvider` — same folder, embedded defaults extracted when missing | embedded defaults, app settings or blob — open |
-| 3 MacroAnalyst | `NavSyncOptions` — the universe read, same company filter | — | unchanged, through `IFundMetadataProvider` | bound from app settings |
+| 3 MacroAnalyst | `NavSyncOptions` — the universe read, same company filter | `navsync.json` | unchanged, through `IFundMetadataProvider` | `NavSync__CompanyFilter` |
 | 4 SignalScorer | `IStep04SignalsConfigProvider` | none — the agent's `Run` and `StreamingPipelineGateway.LoadSignalConfig` each read the file | `JsonBackedStep04SignalsConfigProvider` — `config-04-signals.json` via `IPathsService` | another source — open |
 | 5 MacroAligner | adjacency prompt — no config | a constant in `FoundryThemeAdjacencyLlmClient` | unchanged | unchanged |
 | 6 CatalystTagger | classification prompt — no config | a constant in `FoundryFundCatalystLlmClient` | unchanged | unchanged |
@@ -445,6 +446,8 @@ rather than in production.
 
 ## Related
 
+- Where every file and setting lives on disk, for both hosts:
+  [data-locations.md](./data-locations.md)
 - The bank-side tables and the five-rule contract:
   [storage-schema.md](../storage-schema.md)
 - The phases that move SQLite to Azure Tables:
