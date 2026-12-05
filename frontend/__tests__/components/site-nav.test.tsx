@@ -34,13 +34,23 @@ describe("SiteNav", () => {
     pathname.current = null;
   });
 
-  it("links to the overview and NAV Sync", () => {
+  it("links to the overview, NAV Sync and the pipeline", () => {
     render(<SiteNav />);
 
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(nav).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "NAV Sync" })).toHaveAttribute("href", "/nav-sync");
+    expect(screen.getByRole("link", { name: "Pipeline" })).toHaveAttribute("href", "/pipeline");
+  });
+
+  it("marks Pipeline on a step page", () => {
+    pathname.current = "/pipeline/04-signal-scorer/";
+
+    render(<SiteNav />);
+
+    expect(screen.getByRole("link", { name: "Pipeline" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "NAV Sync" })).not.toHaveAttribute("aria-current");
   });
 
   it("marks the current page, and only that one", () => {

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const NAV_LINKS = [
   { href: "/", label: "Overview" },
   { href: "/nav-sync", label: "NAV Sync" },
+  { href: "/pipeline", label: "Pipeline" },
 ] as const;
 
 /**
