@@ -22,6 +22,7 @@ describe("NavSyncPage", () => {
     render(<NavSyncPage />);
 
     expect(screen.getByRole("heading", { level: 2, name: "NAV Sync" })).toBeInTheDocument();
+    expect(screen.getByText("New NAV and analysis progress per fund")).toBeInTheDocument();
   });
 
   it("warns about the free tier above the section", () => {

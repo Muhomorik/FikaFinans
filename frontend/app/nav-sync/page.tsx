@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { RefreshCcw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { FreeTierBanner } from "@/components/free-tier-banner";
 import { NavSyncView } from "@/components/nav-sync/nav-sync-view";
 import { SectionHeader } from "@/components/section-header";
@@ -21,8 +21,8 @@ export default function NavSyncPage() {
           </div>
           <SectionHeader
             title="NAV Sync"
-            subtitle="YieldRaccoon · progress table"
-            icon={<RefreshCcw className="h-6 w-6" aria-hidden="true" />}
+            subtitle="New NAV and analysis progress per fund"
+            icon={<RefreshCw className="h-6 w-6" aria-hidden="true" />}
           />
           <NavSyncView />
         </div>
