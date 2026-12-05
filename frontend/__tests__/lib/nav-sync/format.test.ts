@@ -4,6 +4,7 @@ import {
   NAV_SYNC_STATUS_META,
   describeNavSyncFund,
   formatNavDate,
+  formatReadTime,
   isNavNewer,
 } from "@/lib/nav-sync/format";
 import type { NavSyncFundDto, NavSyncGroup, NavSyncStatus } from "@/lib/types";
@@ -38,6 +39,22 @@ describe("formatNavDate", () => {
 
   it("returns an unparseable value unchanged", () => {
     expect(formatNavDate("not a date")).toBe("not a date");
+  });
+});
+
+describe("formatReadTime", () => {
+  it("formats an ISO time as 24-hour HH:MM", () => {
+    expect(formatReadTime("2026-11-28T08:15:00+00:00")).toMatch(/^\d{2}:\d{2}$/);
+  });
+
+  it("uses the viewer's local time, with midnight as 00:xx", () => {
+    const local = new Date(2026, 10, 28, 0, 5);
+
+    expect(formatReadTime(local.toISOString())).toBe("00:05");
+  });
+
+  it("returns an unparseable value unchanged", () => {
+    expect(formatReadTime("not a time")).toBe("not a time");
   });
 });
 

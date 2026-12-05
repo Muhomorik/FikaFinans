@@ -19,6 +19,17 @@ export function formatNavDate(value: string | null): string {
 }
 
 /**
+ * Formats a `DateTimeOffset` ISO string as 24-hour `HH:MM` in the viewer's time zone, e.g. "08:15".
+ * Time-dependent, so only call it after mount (the page is a static export), never while pre-rendering.
+ * Anything that isn't a valid date comes back unchanged.
+ */
+export function formatReadTime(timestamp: string): string {
+  const readAt = new Date(timestamp);
+  if (Number.isNaN(readAt.getTime())) return timestamp;
+  return readAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+}
+
+/**
  * True when YieldRaccoon's latest NAV is later than what the pipeline last finished, or the fund was never
  * processed. The table highlights the latest NAV date in that case (like the WPF "YR NAV" column).
  * `yyyy-MM-dd` strings compare correctly as text.
