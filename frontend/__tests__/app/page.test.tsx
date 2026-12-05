@@ -18,6 +18,12 @@ describe("HomePage", () => {
     expect(screen.getByRole("heading", { level: 1, name: "FikaFinans" })).toBeInTheDocument();
   });
 
+  it("warns about the free tier", () => {
+    render(<HomePage />);
+
+    expect(screen.getByRole("note")).toHaveTextContent("Free tier");
+  });
+
   it("renders the backend status panel", () => {
     render(<HomePage />);
 

@@ -71,5 +71,6 @@ describe("PipelineLayout", () => {
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveTextContent("Page body");
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("Free tier");
   });
 });
