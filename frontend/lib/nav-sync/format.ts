@@ -1,21 +1,12 @@
 import { ArrowUp, Check, RefreshCw, Sparkles, type LucideIcon } from "lucide-react";
-import type { NavSyncFundDto, NavSyncGroup, NavSyncStatus } from "@/lib/types";
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
-
-const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+import type { NavSyncStatus } from "@/lib/types";
 
 /**
- * Formats a backend `DateOnly` (`yyyy-MM-dd`) as "Nov 27, 2026". The string is split, never passed to
- * `Date`, so the day can't shift with the viewer's time zone. `null` (no date yet) shows a dash.
- * Anything that isn't `yyyy-MM-dd` comes back unchanged.
+ * Formats a backend `DateOnly` (`yyyy-MM-dd`) for display. The design shows the digits as the API sends them,
+ * in a mono font so columns line up, so only a missing date changes: `null` (never analysed) shows a dash.
  */
 export function formatNavDate(value: string | null): string {
-  if (value === null) return "—";
-  const match = DATE_ONLY.exec(value);
-  const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
-  if (!match || !month) return value;
-  return `${month} ${Number(match[3])}, ${match[1]}`;
+  return value ?? "—";
 }
 
 /**
@@ -29,27 +20,19 @@ export function formatReadTime(timestamp: string): string {
   return readAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 }
 
-/**
- * True when YieldRaccoon's latest NAV is later than what the pipeline last finished, or the fund was never
- * processed. The table highlights the latest NAV date in that case (like the WPF "YR NAV" column).
- * `yyyy-MM-dd` strings compare correctly as text.
- */
-export function isNavNewer(fund: NavSyncFundDto): boolean {
-  return fund.lastProcessedNavDate === null || fund.latestNavDate > fund.lastProcessedNavDate;
-}
+/** The filter pills. A group is a set of statuses: `waiting` = `new` + `changed`. Not part of the API. */
+export type NavSyncGroup = "waiting" | "analysing" | "upToDate";
 
-/** Why a fund has its status, as a sentence. The status word itself is shown next to it, not repeated here. */
-export function describeNavSyncFund(fund: NavSyncFundDto): string {
-  const latest = formatNavDate(fund.latestNavDate);
-  switch (fund.status) {
+/** The filter group a status belongs to. */
+export function groupOf(status: NavSyncStatus): NavSyncGroup {
+  switch (status) {
     case "new":
-      return `The pipeline has never processed this fund. YieldRaccoon has ${latest}.`;
     case "changed":
-      return `YieldRaccoon has ${latest}; the pipeline last finished ${formatNavDate(fund.lastProcessedNavDate)}.`;
+      return "waiting";
     case "processing":
-      return `A run is going for the NAV of ${latest}.`;
+      return "analysing";
     case "upToDate":
-      return `The pipeline has finished the latest NAV, ${latest}.`;
+      return "upToDate";
   }
 }
 
@@ -65,23 +48,23 @@ export interface NavSyncStatusMeta {
   tone: NavSyncTone;
 }
 
-/** Label, icon and tone per status. Mirrors the WPF pips: ✱ New, ↑ Changed, ⟳ Processing, ✓ Up to date. */
+/** Plain-word label, icon and tone per status, as in the "NAV Sync View" design. */
 export const NAV_SYNC_STATUS_META: Record<NavSyncStatus, NavSyncStatusMeta> = {
-  new: { label: "New", icon: Sparkles, tone: "primary" },
-  changed: { label: "Changed", icon: ArrowUp, tone: "primary" },
-  processing: { label: "Processing", icon: RefreshCw, tone: "neutral" },
+  new: { label: "Not analysed yet", icon: Sparkles, tone: "primary" },
+  changed: { label: "New NAV", icon: ArrowUp, tone: "primary" },
+  processing: { label: "Analysing", icon: RefreshCw, tone: "neutral" },
   upToDate: { label: "Up to date", icon: Check, tone: "neutral" },
 };
 
 export interface NavSyncGroupMeta {
   label: string;
-  /** Tooltip text, taken from the WPF filter buttons. */
+  /** Tooltip text for the filter pill. */
   hint: string;
 }
 
 /** Label and hint per filter group. */
 export const NAV_SYNC_GROUP_META: Record<NavSyncGroup, NavSyncGroupMeta> = {
-  willRaise: { label: "Will raise", hint: "New and Changed: Raise sends a signal for each" },
-  inRun: { label: "In run", hint: "A run is going for the fund" },
-  upToDate: { label: "Up to date", hint: "The pipeline has finished the fund's latest NAV" },
+  waiting: { label: "Waiting", hint: "New NAV, or never analysed" },
+  analysing: { label: "Analysing", hint: "A run is going for the fund" },
+  upToDate: { label: "Up to date", hint: "The latest NAV is analysed" },
 };

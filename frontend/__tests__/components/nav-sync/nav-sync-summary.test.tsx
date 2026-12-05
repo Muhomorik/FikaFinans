@@ -30,7 +30,7 @@ describe("NavSyncSummary", () => {
   it("shows how many funds there are", () => {
     render(<NavSyncSummary readAt={readAt} companyFilter="Schroder" total={counts.total} />);
 
-    expect(screen.getByText("12 funds")).toBeInTheDocument();
+    expect(screen.getByText("16 funds")).toBeInTheDocument();
   });
 
   it("uses the singular for one fund", () => {

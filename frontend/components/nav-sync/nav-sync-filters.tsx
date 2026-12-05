@@ -1,5 +1,5 @@
-import { NAV_SYNC_GROUP_META } from "@/lib/nav-sync/format";
-import type { NavSyncCountsDto, NavSyncGroup } from "@/lib/types";
+import { NAV_SYNC_GROUP_META, type NavSyncGroup } from "@/lib/nav-sync/format";
+import type { NavSyncCountsDto } from "@/lib/types";
 
 interface NavSyncFiltersProps {
   counts: NavSyncCountsDto;
@@ -19,8 +19,8 @@ const CHIP =
 export function NavSyncFilters({ counts, group, onGroupChange, search, onSearchChange }: NavSyncFiltersProps) {
   const chips: { group: NavSyncGroup | null; label: string; count: number; hint?: string }[] = [
     { group: null, label: "All", count: counts.total },
-    { group: "willRaise", label: NAV_SYNC_GROUP_META.willRaise.label, count: counts.willRaise, hint: NAV_SYNC_GROUP_META.willRaise.hint },
-    { group: "inRun", label: NAV_SYNC_GROUP_META.inRun.label, count: counts.inRun, hint: NAV_SYNC_GROUP_META.inRun.hint },
+    { group: "waiting", label: NAV_SYNC_GROUP_META.waiting.label, count: counts.waiting, hint: NAV_SYNC_GROUP_META.waiting.hint },
+    { group: "analysing", label: NAV_SYNC_GROUP_META.analysing.label, count: counts.analysing, hint: NAV_SYNC_GROUP_META.analysing.hint },
     { group: "upToDate", label: NAV_SYNC_GROUP_META.upToDate.label, count: counts.upToDate, hint: NAV_SYNC_GROUP_META.upToDate.hint },
   ];
 

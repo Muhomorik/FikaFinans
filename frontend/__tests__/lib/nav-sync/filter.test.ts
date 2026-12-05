@@ -6,39 +6,45 @@ const { funds, counts } = navSyncOverviewFixture;
 
 describe("filterNavSyncFunds", () => {
   it("returns every fund with no group and no search", () => {
-    expect(filterNavSyncFunds(funds, null, "")).toEqual(funds);
+    const result = filterNavSyncFunds(funds, null, "");
+
+    expect(result).toHaveLength(funds.length);
+    expect(new Set(result.map((f) => f.isin))).toEqual(new Set(funds.map((f) => f.isin)));
   });
 
   it("keeps only the chosen group", () => {
-    expect(filterNavSyncFunds(funds, "willRaise", "")).toHaveLength(counts.willRaise);
-    expect(filterNavSyncFunds(funds, "inRun", "")).toHaveLength(counts.inRun);
+    expect(filterNavSyncFunds(funds, "waiting", "")).toHaveLength(counts.waiting);
+    expect(filterNavSyncFunds(funds, "analysing", "")).toHaveLength(counts.analysing);
     expect(filterNavSyncFunds(funds, "upToDate", "")).toHaveLength(counts.upToDate);
   });
 
   it("searches the fund name, ignoring case", () => {
-    const result = filterNavSyncFunds(funds, null, "CORPORATE bond");
+    const result = filterNavSyncFunds(funds, null, "TAIWANESE equity");
 
-    expect(result.map((f) => f.isin)).toEqual(["LU0000000086"]);
+    expect(result.map((f) => f.isin)).toEqual(["LU0270814014"]);
   });
 
   it("searches the ISIN", () => {
-    const result = filterNavSyncFunds(funds, null, "lu0000000045");
+    const result = filterNavSyncFunds(funds, null, "lu1713307426");
 
-    expect(result.map((f) => f.isin)).toEqual(["LU0000000045"]);
+    expect(result.map((f) => f.isin)).toEqual(["LU1713307426"]);
   });
 
   it("ignores spaces around the search text", () => {
-    expect(filterNavSyncFunds(funds, null, "  nordic  ")).toHaveLength(1);
+    expect(filterNavSyncFunds(funds, null, "  taiwanese  ")).toHaveLength(1);
   });
 
   it("applies the group and the search together", () => {
-    expect(filterNavSyncFunds(funds, "upToDate", "nordic")).toHaveLength(1);
-    expect(filterNavSyncFunds(funds, "inRun", "nordic")).toHaveLength(0);
+    expect(filterNavSyncFunds(funds, "upToDate", "taiwanese")).toHaveLength(1);
+    expect(filterNavSyncFunds(funds, "analysing", "taiwanese")).toHaveLength(0);
   });
 
-  it("keeps the original order", () => {
-    const isins = filterNavSyncFunds(funds, "willRaise", "").map((f) => f.isin);
+  it("puts Waiting first, then Analysing, then Up to date, by name within each", () => {
+    const result = filterNavSyncFunds(funds, null, "");
+    const groups = result.map((f) => (f.status === "processing" ? 1 : f.status === "upToDate" ? 2 : 0));
 
-    expect(isins).toEqual([...isins].sort());
+    expect(groups).toEqual([...groups].sort());
+    const waiting = result.filter((f) => f.status === "new" || f.status === "changed").map((f) => f.name);
+    expect(waiting).toEqual([...waiting].sort((a, b) => a.localeCompare(b)));
   });
 });

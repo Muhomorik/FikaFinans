@@ -5,9 +5,9 @@ import type { NavSyncStatus } from "@/lib/types";
 
 describe("NavSyncStatusLabel", () => {
   it.each<[NavSyncStatus, string]>([
-    ["new", "New"],
-    ["changed", "Changed"],
-    ["processing", "Processing"],
+    ["new", "Not analysed yet"],
+    ["changed", "New NAV"],
+    ["processing", "Analysing"],
     ["upToDate", "Up to date"],
   ])("shows the word for %s", (status, label) => {
     render(<NavSyncStatusLabel status={status} />);
@@ -24,7 +24,7 @@ describe("NavSyncStatusLabel", () => {
   it("tints statuses that need attention with the brand colour", () => {
     render(<NavSyncStatusLabel status="new" />);
 
-    expect(screen.getByText("New").parentElement).toHaveClass("text-primary");
+    expect(screen.getByText("Not analysed yet").parentElement).toHaveClass("text-primary");
   });
 
   it("keeps settled statuses neutral", () => {

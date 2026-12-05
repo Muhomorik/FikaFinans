@@ -23,49 +23,46 @@ describe("NavSyncFilters", () => {
   it("shows a chip per group with its count", () => {
     setup();
 
-    expect(screen.getByRole("button", { name: "All 12" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Will raise 6" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "In run 2" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Up to date 4" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All 16" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Waiting 3" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Analysing 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Up to date 12" })).toBeInTheDocument();
   });
 
   it("marks 'All' as pressed when no group is chosen", () => {
     setup({ group: null });
 
-    expect(screen.getByRole("button", { name: "All 12" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "In run 2" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "All 16" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Analysing 1" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("marks the chosen group as pressed", () => {
-    setup({ group: "inRun" });
+    setup({ group: "analysing" });
 
-    expect(screen.getByRole("button", { name: "In run 2" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "All 12" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Analysing 1" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "All 16" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("reports the group when a chip is clicked, and null for 'All'", async () => {
-    const { onGroupChange } = setup({ group: "inRun" });
+    const { onGroupChange } = setup({ group: "analysing" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Will raise 6" }));
-    expect(onGroupChange).toHaveBeenLastCalledWith("willRaise");
+    await userEvent.click(screen.getByRole("button", { name: "Waiting 3" }));
+    expect(onGroupChange).toHaveBeenLastCalledWith("waiting");
 
-    await userEvent.click(screen.getByRole("button", { name: "All 12" }));
+    await userEvent.click(screen.getByRole("button", { name: "All 16" }));
     expect(onGroupChange).toHaveBeenLastCalledWith(null);
   });
 
   it("explains a group in the chip's tooltip", () => {
     setup();
 
-    expect(screen.getByRole("button", { name: "Will raise 6" })).toHaveAttribute(
-      "title",
-      "New and Changed: Raise sends a signal for each",
-    );
+    expect(screen.getByRole("button", { name: "Waiting 3" })).toHaveAttribute("title", "New NAV, or never analysed");
   });
 
   it("has a labelled search box showing the current text", () => {
-    setup({ search: "euro" });
+    setup({ search: "china" });
 
-    expect(screen.getByRole("searchbox", { name: "Search ISIN or name" })).toHaveValue("euro");
+    expect(screen.getByRole("searchbox", { name: "Search ISIN or name" })).toHaveValue("china");
   });
 
   it("reports what is typed in the search box", async () => {

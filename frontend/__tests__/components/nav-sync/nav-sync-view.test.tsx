@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NavSyncView } from "@/components/nav-sync/nav-sync-view";
@@ -34,7 +34,7 @@ describe("NavSyncView", () => {
     render(<NavSyncView />);
 
     expect(await screen.findByText("Schroder")).toBeInTheDocument();
-    expect(screen.getByText("12 funds")).toBeInTheDocument();
+    expect(screen.getByText("16 funds")).toBeInTheDocument();
     expect(screen.getByText("Sample data, backend not connected")).toBeInTheDocument();
   });
 
@@ -42,20 +42,30 @@ describe("NavSyncView", () => {
     render(<NavSyncView />);
     await screen.findAllByRole("row");
 
-    await userEvent.click(screen.getByRole("button", { name: "In run 2" }));
+    await userEvent.click(screen.getByRole("button", { name: "Analysing 1" }));
 
-    expect(dataRows()).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "In run 2" })).toHaveAttribute("aria-pressed", "true");
+    expect(dataRows()).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Analysing 1" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("lists Waiting funds first", async () => {
+    render(<NavSyncView />);
+    await screen.findAllByRole("row");
+
+    const firstThree = dataRows().slice(0, 3);
+    for (const row of firstThree) {
+      expect(row).toHaveTextContent(/New NAV|Not analysed yet/);
+    }
   });
 
   it("filters by the search text", async () => {
     render(<NavSyncView />);
     await screen.findAllByRole("row");
 
-    await userEvent.type(screen.getByRole("searchbox", { name: "Search ISIN or name" }), "corporate");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search ISIN or name" }), "taiwanese");
 
     expect(dataRows()).toHaveLength(1);
-    expect(screen.getByText("Schroder Sample Euro Corporate Bond A Acc")).toBeInTheDocument();
+    expect(screen.getByText("Schroder ISF Taiwanese Equity")).toBeInTheDocument();
   });
 
   it("shows the empty state when nothing matches", async () => {
@@ -67,28 +77,14 @@ describe("NavSyncView", () => {
     expect(screen.getByText("No funds match")).toBeInTheDocument();
   });
 
-  it("asks for a selection, then shows the chosen fund in the panel", async () => {
+  it("loads again when Refresh is clicked", async () => {
     render(<NavSyncView />);
     await screen.findAllByRole("row");
-    expect(screen.getByText("Select a fund")).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "LU0000000045" }));
-
-    const panel = screen.getByRole("region", { name: "Selected fund" });
-    expect(within(panel).getByRole("heading", { level: 3, name: "Schroder Sample US Large Cap A Acc" })).toBeInTheDocument();
-    expect(screen.queryByText("Select a fund")).not.toBeInTheDocument();
-  });
-
-  it("loads again when Refresh is clicked, and keeps the selection", async () => {
-    render(<NavSyncView />);
-    await screen.findAllByRole("row");
-    await userEvent.click(screen.getByRole("button", { name: "LU0000000045" }));
 
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
 
     expect(loader).toHaveBeenCalledTimes(2);
-    await screen.findAllByRole("row");
-    expect(screen.getByRole("region", { name: "Selected fund" })).toBeInTheDocument();
+    expect(await screen.findAllByRole("row")).toHaveLength(funds.length + 1);
   });
 
   it("disables Refresh while loading", async () => {

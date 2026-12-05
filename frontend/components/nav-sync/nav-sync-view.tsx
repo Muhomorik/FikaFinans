@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { NavSyncFilters } from "@/components/nav-sync/nav-sync-filters";
-import { NavSyncFundPanel } from "@/components/nav-sync/nav-sync-fund-panel";
 import { NavSyncSkeleton } from "@/components/nav-sync/nav-sync-skeleton";
 import { NavSyncSummary } from "@/components/nav-sync/nav-sync-summary";
 import { NavSyncTable } from "@/components/nav-sync/nav-sync-table";
 import { Button } from "@/components/ui/button";
 import { filterNavSyncFunds } from "@/lib/nav-sync/filter";
+import type { NavSyncGroup } from "@/lib/nav-sync/format";
 import { loadNavSyncOverview } from "@/lib/nav-sync/load-nav-sync-overview";
-import type { NavSyncGroup, NavSyncOverviewDto } from "@/lib/types";
+import type { NavSyncOverviewDto } from "@/lib/types";
 
 type LoadState =
   | { kind: "loading" }
@@ -19,14 +19,13 @@ type LoadState =
 
 /**
  * The NAV Sync page body. Loads the overview after mount (the site is a static export, there's no server),
- * then lets you filter by group, search, pick a fund and refresh.
+ * then lets you filter by group and search. Read-only: nothing here starts a run.
  */
 export function NavSyncView() {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [group, setGroup] = useState<NavSyncGroup | null>(null);
   const [search, setSearch] = useState("");
-  const [selectedIsin, setSelectedIsin] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -75,14 +74,13 @@ export function NavSyncView() {
 
   const { overview } = state;
   const visibleFunds = filterNavSyncFunds(overview.funds, group, search);
-  const selectedFund = overview.funds.find((fund) => fund.isin === selectedIsin) ?? null;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <NavSyncSummary
           readAt={overview.readAt}
-          companyFilter={overview.companyFilter}
+          companyFilter={overview.company}
           total={overview.counts.total}
           isSample
         />
@@ -97,10 +95,7 @@ export function NavSyncView() {
         onSearchChange={setSearch}
       />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <NavSyncTable funds={visibleFunds} selectedIsin={selectedIsin} onSelect={setSelectedIsin} />
-        <NavSyncFundPanel fund={selectedFund} />
-      </div>
+      <NavSyncTable funds={visibleFunds} />
     </div>
   );
 }
