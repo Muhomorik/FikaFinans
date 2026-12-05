@@ -23,6 +23,7 @@ public sealed class RepositoryBackedIsinProgressStoreTests
 {
     private const string Partition = "isin-progress";
     private const string FundIsin = "LU0000000001";
+    private static readonly Company TestCompany = new("TestCo");
 
     private static readonly DateTimeOffset Date1 = new(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Date2 = new(2026, 6, 5, 0, 0, 0, TimeSpan.Zero);
@@ -142,7 +143,7 @@ public sealed class RepositoryBackedIsinProgressStoreTests
 
         // Act
         await sut.CompleteStep08Async(new Isin(FundIsin));
-        var started = await sut.StartStep01Async(new Isin(FundIsin), Date2.AddDays(1));
+        var started = await sut.StartStep01Async(new Isin(FundIsin), Date2.AddDays(1), TestCompany);
 
         // Assert
         Assert.That(started, Is.Not.Null);
@@ -164,6 +165,82 @@ public sealed class RepositoryBackedIsinProgressStoreTests
             Assert.That(completed, Is.Null);
             Assert.That(rows, Is.Empty);
         });
+    }
+
+    // ── Company on the row ────────────────────────────────────────────
+
+    [Test]
+    public async Task StartStep01Async_NewFund_StoresCompanyOnTheRow()
+    {
+        // Arrange
+        var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
+
+        // Act
+        await sut.StartStep01Async(new Isin(FundIsin), Date2, TestCompany);
+
+        // Assert
+        var row = await _repo.GetAsync(Partition, FundIsin);
+        Assert.That(row!.Company, Is.EqualTo(TestCompany));
+    }
+
+    [Test]
+    public async Task CompleteStep08Async_InFlightRow_KeepsCompany()
+    {
+        // Arrange
+        await SeedInFlightAsync(navDate: Date2, anchor: Date1);
+        var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
+
+        // Act
+        await sut.CompleteStep08Async(new Isin(FundIsin));
+
+        // Assert
+        var row = await _repo.GetAsync(Partition, FundIsin);
+        Assert.That(row!.Company, Is.EqualTo(TestCompany));
+    }
+
+    [Test]
+    public async Task StartStep02Async_RunHoldsRow_KeepsCompany()
+    {
+        // Arrange
+        await SeedInFlightAsync(navDate: Date2, anchor: Date1);
+        var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
+
+        // Act
+        await sut.StartStep02Async(new Isin(FundIsin), RunId);
+
+        // Assert
+        var row = await _repo.GetAsync(Partition, FundIsin);
+        Assert.That(row!.Company, Is.EqualTo(TestCompany));
+    }
+
+    [Test]
+    public async Task SaveStep09Async_FinishedRow_KeepsCompany()
+    {
+        // Arrange
+        await SeedFinishedRowAsync("LU0000000091", MakeRecord("LU0000000091"));
+        var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
+
+        // Act
+        await sut.SaveStep09Async([MakeRecord("LU0000000091", rotationPairId: "rot_2026-W43_a")]);
+
+        // Assert
+        var row = await _repo.GetAsync(Partition, "LU0000000091");
+        Assert.That(row!.Company, Is.EqualTo(TestCompany));
+    }
+
+    [Test]
+    public async Task SaveStep10Async_FinishedRow_KeepsCompany()
+    {
+        // Arrange
+        await SeedFinishedRowAsync("LU0000000091", MakeRecord("LU0000000091"));
+        var sut = _fixture.Create<RepositoryBackedIsinProgressStore>();
+
+        // Act
+        await sut.SaveStep10Async(Step10RunA, MakeTrades(GeneratedA, Buy("LU0000000091", 10_000m)));
+
+        // Assert
+        var row = await _repo.GetAsync(Partition, "LU0000000091");
+        Assert.That(row!.Company, Is.EqualTo(TestCompany));
     }
 
     // ── FailStep01Async ───────────────────────────────────────────────
@@ -221,7 +298,7 @@ public sealed class RepositoryBackedIsinProgressStoreTests
 
         // Act
         await sut.FailStep01Async(new Isin(FundIsin), "Step 1 exploded");
-        var started = await sut.StartStep01Async(new Isin(FundIsin), Date2);
+        var started = await sut.StartStep01Async(new Isin(FundIsin), Date2, TestCompany);
 
         // Assert
         Assert.That(started, Is.Not.Null);
@@ -1979,7 +2056,7 @@ public sealed class RepositoryBackedIsinProgressStoreTests
         var before = await _repo.GetAsync(Partition, FundIsin);
 
         // Act
-        await sut.StartStep01Async(new Isin(FundIsin), Date2.AddDays(1));
+        await sut.StartStep01Async(new Isin(FundIsin), Date2.AddDays(1), TestCompany);
 
         // Assert
         var row = await _repo.GetAsync(Partition, FundIsin);
@@ -2080,6 +2157,7 @@ public sealed class RepositoryBackedIsinProgressStoreTests
             PartitionKey = Partition,
             RowKey = isin,
             Isin = isin,
+            Company = TestCompany,
             State = IsinProgressState.Free,
             RunId = new PipelineRunId($"run-{isin}"),
             NavDate = Date2,
@@ -2127,6 +2205,7 @@ public sealed class RepositoryBackedIsinProgressStoreTests
             PartitionKey = Partition,
             RowKey = FundIsin,
             Isin = FundIsin,
+            Company = TestCompany,
             State = IsinProgressState.Processing,
             RunId = RunId,
             NavDate = navDate,

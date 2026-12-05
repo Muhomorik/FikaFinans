@@ -149,7 +149,7 @@ public sealed class Step08RecommenderHandlerTests
 
         // Assert
         _progress.Verify(x => x.StartStep01Async(
-            It.IsAny<Isin>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<Isin>(), It.IsAny<DateTimeOffset>(), It.IsAny<Company>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // ── LoadFundAsync ─────────────────────────────────────────────────

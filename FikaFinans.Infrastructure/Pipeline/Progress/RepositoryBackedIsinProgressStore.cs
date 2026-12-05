@@ -43,7 +43,7 @@ public sealed class RepositoryBackedIsinProgressStore : IIsinProgressStore
 
     /// <inheritdoc />
     public async Task<IsinProgressEntity?> StartStep01Async(
-        Isin isin, DateTimeOffset navDate, CancellationToken ct = default)
+        Isin isin, DateTimeOffset navDate, Company company, CancellationToken ct = default)
     {
         var stopwatch = Stopwatch.StartNew();
 
@@ -66,6 +66,7 @@ public sealed class RepositoryBackedIsinProgressStore : IIsinProgressStore
             PartitionKey = IsinProgressPartition,
             RowKey = isin.Value,
             Isin = isin.Value,
+            Company = company,
             State = IsinProgressState.Processing,
             // The run id is minted a phase later, once the fund loads.
             RunId = null,
@@ -548,6 +549,7 @@ public sealed class RepositoryBackedIsinProgressStore : IIsinProgressStore
         PartitionKey = row.PartitionKey,
         RowKey = row.RowKey,
         Isin = row.Isin,
+        Company = row.Company,
         State = row.State,
         RunId = row.RunId,
         NavDate = row.NavDate,
@@ -577,6 +579,7 @@ public sealed class RepositoryBackedIsinProgressStore : IIsinProgressStore
         PartitionKey = row.PartitionKey,
         RowKey = row.RowKey,
         Isin = row.Isin,
+        Company = row.Company,
         State = row.State,
         RunId = row.RunId,
         NavDate = row.NavDate,
@@ -677,6 +680,7 @@ public sealed class RepositoryBackedIsinProgressStore : IIsinProgressStore
         PartitionKey = row.PartitionKey,
         RowKey = row.RowKey,
         Isin = row.Isin,
+        Company = row.Company,
         State = row.State,
         RunId = row.RunId,
         NavDate = row.NavDate,
@@ -727,6 +731,7 @@ public sealed class RepositoryBackedIsinProgressStore : IIsinProgressStore
             PartitionKey = existing.PartitionKey,
             RowKey = existing.RowKey,
             Isin = existing.Isin,
+            Company = existing.Company,
             State = IsinProgressState.Free,
             RunId = existing.RunId,
             NavDate = existing.NavDate,
@@ -793,6 +798,7 @@ public sealed class RepositoryBackedIsinProgressStore : IIsinProgressStore
         PartitionKey = row.PartitionKey,
         RowKey = row.RowKey,
         Isin = row.Isin,
+        Company = row.Company,
         State = row.State,
         RunId = runId,
         NavDate = row.NavDate,

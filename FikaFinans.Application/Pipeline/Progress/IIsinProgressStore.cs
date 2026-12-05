@@ -22,11 +22,13 @@ public interface IIsinProgressStore
     /// </summary>
     /// <param name="isin">The fund to claim.</param>
     /// <param name="navDate">Trading date of the signal that raised the run.</param>
+    /// <param name="company">The fund's company; names the partition the row lives in.</param>
     /// <returns>
     /// The row as it now stands, held by this run — or <c>null</c> when another run already
     /// holds it, which means: do not start.
     /// </returns>
-    Task<IsinProgressEntity?> StartStep01Async(Isin isin, DateTimeOffset navDate, CancellationToken ct = default);
+    Task<IsinProgressEntity?> StartStep01Async(
+        Isin isin, DateTimeOffset navDate, Company company, CancellationToken ct = default);
 
     /// <summary>
     /// Stores this fund's record from <paramref name="output"/> in the column

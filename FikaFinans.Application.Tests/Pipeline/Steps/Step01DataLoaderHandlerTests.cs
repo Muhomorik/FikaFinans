@@ -34,7 +34,7 @@ public sealed class Step01DataLoaderHandlerTests
         _progress = _fixture.Freeze<Mock<IIsinProgressStore>>();
 
         _progress
-            .Setup(x => x.StartStep01Async(Signal.Isin, Signal.NavDate, It.IsAny<CancellationToken>()))
+            .Setup(x => x.StartStep01Async(Signal.Isin, Signal.NavDate, Signal.Company, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new IsinProgressEntity { Isin = Signal.Isin.Value });
     }
 
@@ -76,7 +76,7 @@ public sealed class Step01DataLoaderHandlerTests
     {
         // Arrange
         _progress
-            .Setup(x => x.StartStep01Async(Signal.Isin, Signal.NavDate, It.IsAny<CancellationToken>()))
+            .Setup(x => x.StartStep01Async(Signal.Isin, Signal.NavDate, Signal.Company, It.IsAny<CancellationToken>()))
             .ReturnsAsync((IsinProgressEntity?)null);
         var sut = CreateSut();
         await sut.BeginProcessingAsync(Signal);
@@ -258,7 +258,7 @@ public sealed class Step01DataLoaderHandlerTests
         Assert.Multiple(() =>
         {
             _progress.Verify(x => x.StartStep01Async(
-                It.IsAny<Isin>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+                It.IsAny<Isin>(), It.IsAny<DateTimeOffset>(), It.IsAny<Company>(), It.IsAny<CancellationToken>()), Times.Never);
             _progress.Verify(x => x.SaveStepOutputAsync(
                 It.IsAny<Isin>(), It.IsAny<StepId>(), It.IsAny<PipelineRunId>(),
                 It.IsAny<DataLoaderOutput>(), It.IsAny<CancellationToken>()), Times.Never);

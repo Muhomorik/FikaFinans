@@ -125,7 +125,7 @@ public sealed class Step01DataLoaderHandler : IStep01DataLoader
         try
         {
             _progressRow = await _progress
-                .StartStep01Async(signal.Isin, signal.NavDate, ct)
+                .StartStep01Async(signal.Isin, signal.NavDate, signal.Company, ct)
                 .ConfigureAwait(false);
 
             if (_progressRow is null)
