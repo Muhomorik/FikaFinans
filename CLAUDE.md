@@ -94,7 +94,7 @@ The semantic mapping is trivial (`period_start` ↔ `periodStart`); don't try to
 - **IDE:** Visual Studio 2022 **Community**. When documenting paths to VS-bundled
   tools, hardcode `Community` — don't write `<edition>` placeholders.
   Example: Azurite lives at
-  `C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\Extensions\Microsoft\Azure Storage Emulator\azurite.exe`.
+  `C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Extensions\Microsoft\Azure Storage Emulator\azurite.exe`.
 - **VS Code is NOT used for this project** — all instructions should assume Visual Studio 2022 Community only.
 - **OS:** Windows 11.
 - **Shell:** Git Bash (use Unix-style forward-slash paths and `/dev/null`, not `NUL`).

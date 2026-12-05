@@ -93,8 +93,15 @@ The Function App reads settings from **App Settings** in Azure, or `local.settin
 | `NavSync__CompanyFilter` | `navsync.json` → `companyFilter` | `Schroder`; set it empty for all companies |
 | `YieldRaccoon__Backend__BaseUrl` | `yieldraccoon.json` → `backend.baseUrl` | the backend source reports "not set" |
 | `YieldRaccoon__Backend__ApiKey` | `yieldraccoon.json` → `backend.apiKey` | empty |
+| `AzureTables__ServiceUri` | none, WPF keeps its pipeline tables in `fikafinans.db` | the first pipeline-table read fails with an error naming this setting |
 
-Its pipeline tables are meant for Azure Data Tables. The repository is still a stub: it reads empty and refuses writes.
+Its per-fund pipeline state lives in the Azure table `IsinProgress`, at `https://<your-storage-account>.table.core.windows.net`. Rows and columns match `fikafinans.db`'s `IsinProgress` table.
+
+Access is keyless: there's no storage key or connection string anywhere.
+In Azure the Function App signs in with its managed identity, which needs the **Storage Table Data Contributor** role on the storage account.
+Locally it uses your `az login`.
+
+Only `IsinProgress` is in Azure so far; the other pipeline tables aren't.
 
 ## Which host reads what
 
@@ -102,7 +109,7 @@ Each host fixes its backends as constants: WPF in `App.xaml.cs`, the Function Ap
 
 | Backend | WPF | Function App |
 | --- | --- | --- |
-| `PipelineStore`: pipeline tables | `Sqlite`: `fikafinans.db` | `AzureDataTables`: stub |
+| `PipelineStore`: pipeline tables | `Sqlite`: `fikafinans.db` | `AzureDataTables`: table `IsinProgress` |
 | `YieldRaccoonSource`: fund and NAV data | `Sqlite`: YieldRaccoon's database | `Backend`: HTTP, placeholder data today |
 | `MessageBus`: signals | `Rx`: in process, nothing stored | `QueueStorage`: not built |
 
