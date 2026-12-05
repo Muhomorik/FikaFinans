@@ -3,6 +3,7 @@ using AutoFixture.AutoMoq;
 using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Pipeline.Steps;
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
 using Moq;
 
@@ -13,7 +14,7 @@ namespace FikaFinans.Application.Tests.Pipeline;
 public sealed class PipelineFrontDoorTests
 {
     private static readonly NavChangeSignal Signal =
-        new(new Isin("LU0000000001"), new DateTimeOffset(2026, 6, 5, 0, 0, 0, TimeSpan.Zero));
+        new(new Isin("LU0000000001"), new DateTimeOffset(2026, 6, 5, 0, 0, 0, TimeSpan.Zero), new Company("TestCo"));
 
     private IFixture _fixture = null!;
     private Mock<IStep01DataLoader> _step01 = null!;

@@ -66,7 +66,7 @@ public sealed class NavChangeDetector : INavChangeDetector
             if (alreadyProcessed)
                 continue;
 
-            signals.Add(new NavChangeSignal(info.Isin, info.NavDate));
+            signals.Add(new NavChangeSignal(info.Isin, info.NavDate, new Company(info.CompanyName)));
         }
 
         _logger.Info(

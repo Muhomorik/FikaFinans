@@ -8,6 +8,7 @@ using System.Windows.Input;
 using DevExpress.Mvvm;
 using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
 using NLog;
 
@@ -559,7 +560,7 @@ public sealed class NavSyncViewModel : ViewModelBase, IDisposable
         {
             // Straight through the bus, skipping the detector's date check: debug affordances
             // bypass policy, not transport.
-            var signal = new NavChangeSignal(row.IsinId, row.NavDate);
+            var signal = new NavChangeSignal(row.IsinId, row.NavDate, new Company(row.CompanyName));
             var publisher = _publisher;
             await Task.Run(() => publisher.PublishAsync(new[] { signal }));
             _logger?.Info("NAV Sync debug: published 1 signal for {Isin} @ {NavDate:yyyy-MM-dd}", row.Isin, row.NavDate);

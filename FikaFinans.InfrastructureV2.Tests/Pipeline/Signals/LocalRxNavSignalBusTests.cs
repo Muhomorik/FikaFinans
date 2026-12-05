@@ -2,6 +2,7 @@ using System.Reactive.Linq;
 using AutoFixture;
 using AutoFixture.AutoMoq;
 using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
 using FikaFinans.Infrastructure.Pipeline.Signals;
 
@@ -18,7 +19,7 @@ public sealed class LocalRxNavSignalBusTests
     [SetUp]
     public void SetUp() => _fixture = new Fixture().Customize(new AutoMoqCustomization());
 
-    private static NavChangeSignal Signal(string isin) => new(new Isin(isin), Date);
+    private static NavChangeSignal Signal(string isin) => new(new Isin(isin), Date, new Company("TestCo"));
 
     [Test]
     public async Task PublishAsync_PushesEachSignalToSubscribersInOrder()

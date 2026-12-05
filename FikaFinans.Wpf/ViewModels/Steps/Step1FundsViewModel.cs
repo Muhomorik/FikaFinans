@@ -84,7 +84,7 @@ public sealed class Step1FundsViewModel : FundStepTabViewModel<Step1FundRowViewM
 
         try
         {
-            var signal = new NavChangeSignal(new Isin(row.Isin), row.LatestNavDate);
+            var signal = new NavChangeSignal(new Isin(row.Isin), row.LatestNavDate, row.Company);
             await _publisher.PublishAsync(new[] { signal });
             Logger?.Info("Step 1 debug: published 1 signal for {0} @ {1:yyyy-MM-dd}", row.Isin, row.LatestNavDate);
         }

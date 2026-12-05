@@ -5,6 +5,7 @@ using AutoFixture;
 using AutoFixture.AutoMoq;
 using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
 using FikaFinans.Domain.Pipeline;
 using FikaFinans.Infrastructure.Pipeline;
@@ -18,6 +19,7 @@ namespace FikaFinans.InfrastructureV2.Tests.Pipeline;
 [TestOf(typeof(LocalPipelineHost))]
 public sealed class LocalPipelineHostTests
 {
+    private static readonly Company TestCompany = new("TestCo");
     private static readonly Isin FundIsin = new("LU0000000001");
     private static readonly Isin OtherIsin = new("LU0000000002");
     private static readonly DateTimeOffset Date = new(2026, 6, 5, 0, 0, 0, TimeSpan.Zero);
@@ -95,7 +97,7 @@ public sealed class LocalPipelineHostTests
             .Callback<NavChangeSignal, CancellationToken>((s, _) => got.TrySetResult(s))
             .Returns(Task.CompletedTask);
         using var sut = CreateStarted();
-        var signal = new NavChangeSignal(FundIsin, Date);
+        var signal = new NavChangeSignal(FundIsin, Date, TestCompany);
 
         // Act
         _navSignals.OnNext(signal);
@@ -293,9 +295,9 @@ public sealed class LocalPipelineHostTests
         using var sut = CreateStarted();
 
         // Act
-        _navSignals.OnNext(new NavChangeSignal(FundIsin, Date));
-        _navSignals.OnNext(new NavChangeSignal(FundIsin, Date.AddDays(1)));
-        _navSignals.OnNext(new NavChangeSignal(OtherIsin, Date));
+        _navSignals.OnNext(new NavChangeSignal(FundIsin, Date, TestCompany));
+        _navSignals.OnNext(new NavChangeSignal(FundIsin, Date.AddDays(1), TestCompany));
+        _navSignals.OnNext(new NavChangeSignal(OtherIsin, Date, TestCompany));
         _scheduler.AdvanceBy(TimeSpan.FromMilliseconds(250).Ticks);
         await bothFunds.Task.WaitAsync(Timeout);
         // The duplicate would have been dispatched in the same burst as the other two.

@@ -3,6 +3,7 @@ using AutoFixture.AutoMoq;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
 using Moq;
 
@@ -70,6 +71,16 @@ public sealed class NavChangeDetectorTests
             Assert.That(signals[0].Isin.Value, Is.EqualTo("LU0001"));
             Assert.That(signals[0].NavDate, Is.EqualTo(June5));
         });
+    }
+
+    [Test]
+    public async Task DetectAsync_Signal_CarriesTheFundsCompany()
+    {
+        SetupProvider(new FundNavInfo("LU0001", June5, "TestCo"));
+
+        var signals = await CreateSut().DetectAsync();
+
+        Assert.That(signals[0].Company, Is.EqualTo(new Company("TestCo")));
     }
 
     [Test]

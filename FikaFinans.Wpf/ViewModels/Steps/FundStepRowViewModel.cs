@@ -43,7 +43,11 @@ public abstract class FundStepRowViewModel : ViewModelBase
         Name = fund.Name;
         Category = fund.Category;
         LatestNavDate = fund.LatestNavDate;
+        Company = fund.Company;
     }
+
+    /// <summary>The fund's company; the signal a debug send publishes names it.</summary>
+    public Company Company { get; }
 
     /// <summary>The step this row shows the fund's progress at.</summary>
     protected StepId Step { get; }

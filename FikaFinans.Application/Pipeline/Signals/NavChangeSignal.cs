@@ -1,5 +1,6 @@
 using System.Diagnostics;
 
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
 
 namespace FikaFinans.Application.Pipeline.Signals;
@@ -13,4 +14,4 @@ namespace FikaFinans.Application.Pipeline.Signals;
 /// a Queue Storage message.
 /// </summary>
 [DebuggerDisplay("{Isin.Value,nq} @ {NavDate.Date,nq:yyyy-MM-dd}")]
-public sealed record NavChangeSignal(Isin Isin, DateTimeOffset NavDate) : IPipelineSignal;
+public sealed record NavChangeSignal(Isin Isin, DateTimeOffset NavDate, Company Company) : IPipelineSignal;

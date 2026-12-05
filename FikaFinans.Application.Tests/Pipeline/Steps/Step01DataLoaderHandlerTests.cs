@@ -21,7 +21,7 @@ namespace FikaFinans.Application.Tests.Pipeline.Steps;
 public sealed class Step01DataLoaderHandlerTests
 {
     private static readonly NavChangeSignal Signal =
-        new(new Isin("LU0000000001"), new DateTimeOffset(2026, 6, 5, 0, 0, 0, TimeSpan.Zero));
+        new(new Isin("LU0000000001"), new DateTimeOffset(2026, 6, 5, 0, 0, 0, TimeSpan.Zero), new Company("TestCo"));
 
     private IFixture _fixture = null!;
     private Mock<IIsinProgressStore> _progress = null!;
