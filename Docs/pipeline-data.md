@@ -50,7 +50,9 @@ Everything sits in the app's one database locally (SQLite, or in-memory
 per Settings) and in the backend's one Azure table in cloud, where each
 table here becomes a partition. All three follow the Tables-shaped
 contract in [storage-schema.md](../storage-schema.md): PartitionKey and
-RowKey as the natural key, no foreign keys, last write wins.
+RowKey as the natural key, no foreign keys, last write wins. Which
+backend a host uses is set by three enums; see "Backends per host — the
+enums".
 
 Steps 1–10 are built for the local (WPF) host; none is built for the
 cloud host.
@@ -339,6 +341,62 @@ half. The read-back takes the newest run's slices, in row order.
 
 The other candidate — one portfolio row per day, PartitionKey
 `portfolio-trades`, RowKey the date — was not chosen.
+
+## Backends per host — the enums
+
+Three enums pick each host's storage, YieldRaccoon source and message
+bus. They live in `FikaFinans.Infrastructure/DependencyInjection/`, one
+file each. Each host sets them once, as constants: WPF in `App.xaml.cs`,
+the Function App in `Program.cs`. They are Autofac keys
+(`.Keyed<T>(value)`, then `RegisterSelected<T, TKey>`), so Application
+and Domain never see them.
+
+| Enum | Decides | WPF | Function App |
+| --- | --- | --- | --- |
+| `PipelineStore` | where the pipeline tables live | `Sqlite`: the bank SQLite file, or EF in-memory per Settings | `AzureDataTables`: the backend's storage account |
+| `YieldRaccoonSource` | where YieldRaccoon fund and NAV data is read from, and which options are built | `Sqlite`: YieldRaccoon's SQLite file | `Backend`: the YieldRaccoon backend's HTTP API |
+| `MessageBus` | how signals travel between steps | `Rx`: in-process streams | `QueueStorage`: one queue per step boundary |
+
+### Which type each key resolves to
+
+Registered in `NavSyncModule`, which both hosts load: WPF through
+`InfrastructureModule`, the Function App directly.
+
+| Interface | Keyed by | WPF | Function App |
+| --- | --- | --- | --- |
+| `IIsinProgressRepository`: the `IsinProgress` row | `PipelineStore` | `SqliteIsinProgressRepository`: built | `AzureDataTablesIsinProgressRepository`: **stub**, reads return nothing, writes throw |
+| `ILatestNavProvider`: each fund's latest NAV date | `YieldRaccoonSource` | `YieldRaccoonSqliteNavProvider`: built | `YieldRaccoonBackendNavProvider`: **placeholder**, returns hard-coded funds |
+| `INavSignalPublisher`: raises a fund's signal | `MessageBus` | `LocalRxNavSignalBus`: built; also the `INavSignalSource` | `QueueStorageNavSignalPublisher`: **stub**, throws |
+
+### Configuration each `YieldRaccoonSource` gets
+
+Each source gets only its own options. `YieldRaccoonSourceConfig`
+builds them from `YieldRaccoonSettings`, plus a `NavSourceInfo` that
+names the source for the UI.
+
+| `YieldRaccoonSource` | Options object | WPF: `yieldraccoon.json` | Function App: app settings |
+| --- | --- | --- | --- |
+| `Sqlite` | `YieldRaccoonDbOptions` | `sqlite.yieldRaccoonDbPath` | — |
+| `Backend` | `YieldRaccoonBackendOptions` | `backend.baseUrl`, `backend.apiKey` | `YieldRaccoon__Backend__BaseUrl`, `YieldRaccoon__Backend__ApiKey` |
+
+`NavSyncOptions` (the company filter) is the same for every key:
+`navsync.json` in WPF, `NavSync__CompanyFilter` in the Function App.
+
+### Not keyed yet
+
+The steps' own seams are registered only in `InfrastructureModule`.
+Only WPF loads that module, so none of these has a cloud type or a key:
+
+| Interface | Table or source | Type, WPF only |
+| --- | --- | --- |
+| `IIsinProgressStore` | `IsinProgress`, through `IIsinProgressRepository` | `RepositoryBackedIsinProgressStore`: host-neutral, follows `PipelineStore` |
+| `IMacroContextStore` | `MacroContexts`, through `IMacroContextRepository` | `RepositoryBackedMacroContextStore`: host-neutral |
+| `IMacroContextRepository` | `MacroContexts` | `SqliteMacroContextRepository`: not keyed by `PipelineStore` |
+| `IFundsRepository` | `NavSnapshots` and funds | `SqliteFundsRepository`: not keyed by `PipelineStore` |
+| `IFundMetadataProvider`, `IFundSummaryProvider`, `IFundSnapshotProvider` | step 1's YieldRaccoon reads | `YieldRaccoonSqlite*Provider` with `YieldRaccoonDbOptions`: not keyed by `YieldRaccoonSource` |
+
+Moving a step to the cloud means giving these seams a key, as
+`NavSyncModule` does for its three.
 
 ## Step configuration
 
