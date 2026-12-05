@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { RefreshCcw } from "lucide-react";
+import { NavSyncView } from "@/components/nav-sync/nav-sync-view";
+import { SectionHeader } from "@/components/section-header";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
+
+export const metadata: Metadata = {
+  title: "NAV Sync · FikaFinans",
+};
+
+export default function NavSyncPage() {
+  return (
+    <>
+      <SiteHeader />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+        <div className="animate-fade-up">
+          <SectionHeader
+            title="NAV Sync"
+            subtitle="YieldRaccoon · progress table"
+            icon={<RefreshCcw className="h-6 w-6" aria-hidden="true" />}
+          />
+          <NavSyncView />
+        </div>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}
