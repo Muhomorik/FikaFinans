@@ -285,13 +285,70 @@ public sealed class AzureDataTablesIsinProgressRepositoryTests
     }
 
     [Test]
-    public async Task UpsertBatchAsync_Stub_ThrowsNotSupported()
+    public async Task UpsertBatchAsync_AllRowsLandInTargetPartition()
+    {
+        // Act
+        await _sut.UpsertBatchAsync(Partition, [Row("LU0000000001"), Row("LU0000000002")]);
+
+        // Assert
+        var rows = await _sut.QueryPartitionAsync(Partition);
+        Assert.That(rows.Select(r => r.RowKey), Is.EquivalentTo(new[] { "LU0000000001", "LU0000000002" }));
+    }
+
+    [Test]
+    public async Task UpsertBatchAsync_ExistingRow_ReplacesEveryColumn()
     {
         // Arrange
-        var entities = new[] { new IsinProgressEntity { PartitionKey = Partition, RowKey = FundIsin, Isin = FundIsin } };
+        await _sut.UpsertAsync(Row(FundIsin, step01: "old", step02: "old"));
+
+        // Act
+        await _sut.UpsertBatchAsync(Partition, [Row(FundIsin, step01: "new")]);
+
+        // Assert
+        var row = await _sut.GetAsync(Partition, FundIsin);
+        Assert.Multiple(() =>
+        {
+            Assert.That(row!.Step01Json, Is.EqualTo("new"));
+            Assert.That(row.Step02Json, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task UpsertBatchAsync_CrossPartitionRow_ThrowsAndWritesNothing()
+    {
+        // Arrange
+        IsinProgressEntity[] mixed = [Row("LU0000000001"), Row("LU0000000002", partition: "wrong")];
+
+        // Act
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.UpsertBatchAsync(Partition, mixed));
+
+        // Assert
+        var rows = await _sut.QueryPartitionAsync(Partition);
+        Assert.Multiple(() =>
+        {
+            Assert.That(thrown, Is.Not.Null);
+            Assert.That(rows, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task UpsertBatchAsync_MoreThan100Rows_Throws()
+    {
+        // Arrange — one over Azure's transaction limit; the store chunks before calling.
+        var rows = Enumerable.Range(1, 101).Select(i => Row($"LU{i:0000000000}")).ToList();
 
         // Act & Assert
-        await Assert.ThrowsAsync<NotSupportedException>(() => _sut.UpsertBatchAsync(Partition, entities));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.UpsertBatchAsync(Partition, rows));
+    }
+
+    [Test]
+    public async Task UpsertBatchAsync_EmptyBatch_WritesNothing()
+    {
+        // Act
+        await _sut.UpsertBatchAsync(Partition, []);
+
+        // Assert
+        Assert.That(await _sut.QueryPartitionAsync(Partition), Is.Empty);
     }
 
     private static IsinProgressEntity Row(

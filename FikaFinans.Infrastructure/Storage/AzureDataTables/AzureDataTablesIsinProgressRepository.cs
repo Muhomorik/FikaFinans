@@ -5,6 +5,7 @@ using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Pipeline;
+using FikaFinans.Infrastructure.Storage.Sqlite;
 
 using NLog;
 
@@ -20,7 +21,7 @@ namespace FikaFinans.Infrastructure.Storage.AzureDataTables;
 /// Every Azure type stays in here: rows travel as Azure's generic <see cref="AzureRow"/>
 /// and are mapped to and from <see cref="IsinProgressEntity"/> at the boundary. Domain
 /// values are rebuilt through their own factories, so a stored value is validated on the
-/// way back in. Reads and writes for the rest of the interface still run as the stub.
+/// way back in.
 /// </remarks>
 public sealed class AzureDataTablesIsinProgressRepository : IIsinProgressRepository
 {
@@ -115,8 +116,23 @@ public sealed class AzureDataTablesIsinProgressRepository : IIsinProgressReposit
         _logger.Trace("IsinProgress upsert {0}/{1}", entity.PartitionKey, entity.RowKey);
     }
 
-    public Task UpsertBatchAsync(string partitionKey, IReadOnlyList<IsinProgressEntity> entities, CancellationToken ct = default) =>
-        throw NotBuilt();
+    public async Task UpsertBatchAsync(string partitionKey, IReadOnlyList<IsinProgressEntity> entities, CancellationToken ct = default)
+    {
+        // Same rules as SQLite (≤ 100 rows, one partition), checked before anything is sent.
+        TableBatchAsserts.EnsureSinglePartitionBatch(partitionKey, entities);
+
+        // Azure rejects an empty transaction; nothing to write is simply done.
+        if (entities.Count == 0)
+            return;
+
+        // One transaction: every row is written or none is, as with SQLite's single save.
+        var actions = entities
+            .Select(e => new TableTransactionAction(TableTransactionActionType.UpsertReplace, ToRow(e)))
+            .ToList();
+        await _table.SubmitTransactionAsync(actions, ct).ConfigureAwait(false);
+
+        _logger.Trace("IsinProgress batch upsert {0} — {1} row(s)", partitionKey, entities.Count);
+    }
 
     public async Task DeleteAsync(string partitionKey, string rowKey, CancellationToken ct = default)
     {
@@ -129,9 +145,6 @@ public sealed class AzureDataTablesIsinProgressRepository : IIsinProgressReposit
     // CreateQueryFilter escapes the value, so a key can never change the filter's meaning.
     private static string PartitionFilter(string partitionKey) =>
         TableClient.CreateQueryFilter($"PartitionKey eq {partitionKey}");
-
-    private static NotSupportedException NotBuilt() =>
-        new("Azure Data Tables IsinProgress writes are not built yet — the repository is a stub.");
 
     // Null values are left out of the row; Azure Tables has no null column, only a missing one.
     private static AzureRow ToRow(IsinProgressEntity e) => new(e.PartitionKey, e.RowKey)
