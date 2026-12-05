@@ -266,7 +266,8 @@ public sealed class Step01DataLoaderHandler : IStep01DataLoader
 
         var universe = funds
             .Select(f => new Step01Fund(
-                f.Isin, f.Name, categories.GetValueOrDefault(f.Isin, string.Empty), f.NavDate))
+                f.Isin, f.Name, categories.GetValueOrDefault(f.Isin, string.Empty), f.NavDate,
+                new Company(f.CompanyName)))
             .ToList();
 
         _logger.Debug(

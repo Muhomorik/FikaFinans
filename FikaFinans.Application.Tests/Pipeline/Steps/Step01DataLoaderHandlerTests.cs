@@ -313,6 +313,24 @@ public sealed class Step01DataLoaderHandlerTests
     }
 
     [Test]
+    public async Task ReadUniverseAsync_Funds_CarryTheirCompany()
+    {
+        // Arrange — spelled as the source spells it; the partition key lower-cases it anyway.
+        ArrangeUniverse(
+            new FundNavInfo(new Isin("LU0000000021"), NewestNav, "TestCo", "Fund 21"),
+            new FundNavInfo(new Isin("LU0000000022"), OlderNav, "testco", "Fund 22"));
+        var sut = CreateSut();
+
+        // Act
+        var universe = await sut.ReadUniverseAsync();
+
+        // Assert
+        Assert.That(
+            universe.Funds.OrderBy(f => f.Isin.Value).Select(f => f.Company),
+            Is.EqualTo(new[] { new Company("TestCo"), new Company("testco") }));
+    }
+
+    [Test]
     public async Task ReadUniverseAsync_FundsOnDifferentDates_WeekIsTheNewestNavDatesWeek()
     {
         // Arrange — the latest week the source has data for.

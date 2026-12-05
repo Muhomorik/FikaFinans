@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Identifiers;
 using FikaFinans.Domain.Pipeline;
 
@@ -21,5 +22,6 @@ public sealed record Step01Universe(IsoWeek Week, IReadOnlyList<Step01Fund> Fund
 /// <param name="Name">The display name the NAV source reports.</param>
 /// <param name="Category">The fund's category from its metadata; empty when the source has none.</param>
 /// <param name="LatestNavDate">The newest trading date the source has for the fund.</param>
+/// <param name="Company">The fund's company as the NAV source spells it; names the fund's progress partition.</param>
 [DebuggerDisplay("{Isin.Value,nq} {Name,nq} @ {LatestNavDate.Date,nq:yyyy-MM-dd}")]
-public sealed record Step01Fund(Isin Isin, string Name, string Category, DateTimeOffset LatestNavDate);
+public sealed record Step01Fund(Isin Isin, string Name, string Category, DateTimeOffset LatestNavDate, Company Company);
