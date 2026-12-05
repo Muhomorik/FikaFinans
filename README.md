@@ -231,6 +231,8 @@ FikaFinans/
 
 | Document | Purpose |
 | --- | --- |
+| [Docs/AZURE-DEPLOYMENT.md](Docs/AZURE-DEPLOYMENT.md) | Azure resources, RBAC and CI/CD setup (placeholder until deployed) |
+| [Docs/SECRETS-MANAGEMENT.md](Docs/SECRETS-MANAGEMENT.md) | Function App settings, keyless auth, GitHub secrets (placeholder until deployed) |
 | [Docs/data-locations.md](Docs/data-locations.md) | Where every settings file, database, input and log lives, for WPF and the Function App |
 | [Docs/pipeline-data.md](Docs/pipeline-data.md) | The pipeline tables, column by column, and each step's configuration |
 | [Docs/backend-nav-sync-plan.md](Docs/backend-nav-sync-plan.md) | Azure Functions + Queue Storage + Progress Table design |
