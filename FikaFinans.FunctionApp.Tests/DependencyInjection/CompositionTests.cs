@@ -27,9 +27,15 @@ public sealed class CompositionTests
 {
     private AutofacServiceProvider _provider = null!;
 
+    private const string TableServiceUri = "https://storage.example.table.core.windows.net";
+
     // Env vars like NavSync__CompanyFilter arrive in IConfiguration as NavSync:CompanyFilter.
     [SetUp]
-    public void SetUp() => _provider = Build(new Dictionary<string, string?> { ["NavSync:CompanyFilter"] = "Schroder" });
+    public void SetUp() => _provider = Build(new Dictionary<string, string?>
+    {
+        ["NavSync:CompanyFilter"] = "Schroder",
+        ["AzureTables:ServiceUri"] = TableServiceUri,
+    });
 
     [TearDown]
     public void TearDown() => _provider.Dispose();
@@ -67,6 +73,29 @@ public sealed class CompositionTests
             Assert.That(_provider.GetRequiredService<IIsinProgressRepository>(), Is.InstanceOf<AzureDataTablesIsinProgressRepository>());
             Assert.That(_provider.GetRequiredService<INavSignalPublisher>(), Is.InstanceOf<QueueStorageNavSignalPublisher>());
         });
+    }
+
+    [Test]
+    public void RegisterServices_AzureTablesSection_BindsServiceUri()
+    {
+        // Act
+        var options = _provider.GetRequiredService<AzureTablesOptions>();
+
+        // Assert
+        Assert.That(options.ServiceUri, Is.EqualTo(new Uri(TableServiceUri)));
+    }
+
+    [Test]
+    public void RegisterServices_NoAzureTablesServiceUri_RepositoryFailsNamingTheSetting()
+    {
+        // Arrange
+        Rebuild([]);
+
+        // Act
+        var ex = Assert.Catch(() => _provider.GetRequiredService<IIsinProgressRepository>());
+
+        // Assert — Autofac wraps the cause; the setting's name must reach whoever reads the log.
+        Assert.That(ex!.ToString(), Does.Contain("AzureTables__ServiceUri"));
     }
 
     [Test]

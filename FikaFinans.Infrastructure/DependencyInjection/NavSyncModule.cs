@@ -1,4 +1,6 @@
 using Autofac;
+using Azure.Data.Tables;
+using Azure.Identity;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Settings;
 using FikaFinans.Application.Storage.Bank;
@@ -17,7 +19,8 @@ namespace FikaFinans.Infrastructure.DependencyInjection;
 /// <remarks>
 /// The host registers <see cref="NavSyncOptions"/> (the company filter),
 /// <see cref="YieldRaccoonSettings"/> (one section per source) and <see cref="TimeProvider"/>; with
-/// <see cref="PipelineStore.Sqlite"/> it also registers the bank <c>IDbContextFactory</c>.
+/// <see cref="PipelineStore.Sqlite"/> it also registers the bank <c>IDbContextFactory</c>, and
+/// with <see cref="PipelineStore.AzureDataTables"/> the <see cref="AzureTablesOptions"/>.
 /// Only the chosen keys are ever resolved, so the other backends' dependencies may be missing.
 /// </remarks>
 public sealed class NavSyncModule(PipelineStore storage, YieldRaccoonSource yieldRaccoon, MessageBus messageBus)
@@ -65,12 +68,24 @@ public sealed class NavSyncModule(PipelineStore storage, YieldRaccoonSource yiel
             .Keyed<IIsinProgressRepository>(PipelineStore.Sqlite)
             .SingleInstance();
 
-        builder.Register(_ => new AzureDataTablesIsinProgressRepository(
+        builder.Register(ctx => new AzureDataTablesIsinProgressRepository(
+                CreateTableClient(ctx.Resolve<AzureTablesOptions>(), AzureDataTablesIsinProgressRepository.TableName),
                 LogManager.GetLogger(nameof(AzureDataTablesIsinProgressRepository))))
             .Keyed<IIsinProgressRepository>(PipelineStore.AzureDataTables)
             .SingleInstance();
 
         builder.RegisterSelected<IIsinProgressRepository, PipelineStore>(storage);
+    }
+
+    // Keyless: managed identity in Azure, `az login` locally — no key or connection string anywhere.
+    // Fails at resolve, not at startup, so a host that never picks Azure Tables needs no setting.
+    private static TableClient CreateTableClient(AzureTablesOptions options, string tableName)
+    {
+        var serviceUri = options.ServiceUri ?? throw new InvalidOperationException(
+            "Azure Tables endpoint is not set — add App Setting AzureTables__ServiceUri " +
+            "(https://<account>.table.core.windows.net).");
+
+        return new TableClient(serviceUri, tableName, new DefaultAzureCredential());
     }
 
     private void RegisterMessageBuses(ContainerBuilder builder)

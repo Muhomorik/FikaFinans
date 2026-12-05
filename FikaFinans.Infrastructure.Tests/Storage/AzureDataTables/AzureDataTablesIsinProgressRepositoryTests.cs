@@ -1,5 +1,7 @@
 using AutoFixture;
 using AutoFixture.AutoMoq;
+using Azure.Data.Tables;
+using Moq;
 using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Infrastructure.Storage.AzureDataTables;
@@ -19,6 +21,7 @@ public sealed class AzureDataTablesIsinProgressRepositoryTests
     public void SetUp()
     {
         _fixture = new Fixture().Customize(new AutoMoqCustomization());
+        _fixture.Inject(new Mock<TableClient>().Object);
         _sut = _fixture.Create<AzureDataTablesIsinProgressRepository>();
     }
 

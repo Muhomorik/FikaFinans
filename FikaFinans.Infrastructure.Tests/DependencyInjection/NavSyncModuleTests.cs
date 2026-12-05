@@ -42,6 +42,7 @@ public sealed class NavSyncModuleTests
         });
         builder.RegisterInstance(TimeProvider.System);
         builder.RegisterInstance(new Mock<IDbContextFactory<BankDbContext>>().Object);
+        builder.RegisterInstance(new AzureTablesOptions { ServiceUri = new Uri("https://storage.example.table.core.windows.net") });
         builder.RegisterModule(new NavSyncModule(storage, yieldRaccoon, bus));
         _container = builder.Build();
         return _container;

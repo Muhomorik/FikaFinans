@@ -2,6 +2,7 @@ using Autofac;
 
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Settings;
+using FikaFinans.Infrastructure.Storage.AzureDataTables;
 
 using Microsoft.Extensions.Configuration;
 
@@ -23,8 +24,17 @@ public sealed class FunctionAppModule(IConfiguration configuration) : Autofac.Mo
     /// </summary>
     public const string YieldRaccoonSection = "YieldRaccoon";
 
+    /// <summary>
+    /// Configuration section for the pipeline tables, e.g. <c>AzureTables__ServiceUri</c> in App Settings.
+    /// </summary>
+    public const string AzureTablesSection = "AzureTables";
+
     protected override void Load(ContainerBuilder builder)
     {
+        builder.Register(_ => configuration.GetSection(AzureTablesSection).Get<AzureTablesOptions>() ?? new AzureTablesOptions())
+            .As<AzureTablesOptions>()
+            .SingleInstance();
+
         builder.Register(_ => ReadNavSyncOptions(configuration))
             .As<NavSyncOptions>()
             .SingleInstance();

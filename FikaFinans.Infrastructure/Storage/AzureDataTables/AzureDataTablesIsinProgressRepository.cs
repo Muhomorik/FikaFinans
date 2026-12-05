@@ -1,3 +1,5 @@
+using Azure.Data.Tables;
+
 using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
@@ -12,10 +14,15 @@ namespace FikaFinans.Infrastructure.Storage.AzureDataTables;
 /// </summary>
 public sealed class AzureDataTablesIsinProgressRepository : IIsinProgressRepository
 {
+    /// <summary>The Azure table the progress rows live in.</summary>
+    public const string TableName = "IsinProgress";
+
+    private readonly TableClient _table;
     private readonly ILogger _logger;
 
-    public AzureDataTablesIsinProgressRepository(ILogger logger)
+    public AzureDataTablesIsinProgressRepository(TableClient table, ILogger logger)
     {
+        _table = table ?? throw new ArgumentNullException(nameof(table));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
