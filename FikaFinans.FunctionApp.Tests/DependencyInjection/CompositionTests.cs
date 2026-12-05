@@ -14,6 +14,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+using Moq;
+
 namespace FikaFinans.FunctionApp.Tests.DependencyInjection;
 
 /// <summary>
@@ -40,8 +42,12 @@ public sealed class CompositionTests
     [TearDown]
     public void TearDown() => _provider.Dispose();
 
-    /// <summary>The container the host builds, from the given app settings.</summary>
-    private static AutofacServiceProvider Build(Dictionary<string, string?> settings)
+    /// <summary>
+    /// The container the host builds, from the given app settings. <paramref name="overrides"/>
+    /// registers after the host, so it replaces a service — for tests that must not reach Azure.
+    /// </summary>
+    private static AutofacServiceProvider Build(
+        Dictionary<string, string?> settings, Action<ContainerBuilder>? overrides = null)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 
@@ -52,6 +58,7 @@ public sealed class CompositionTests
         var builder = new ContainerBuilder();
         builder.Populate(services);
         Program.RegisterServices(builder, configuration);
+        overrides?.Invoke(builder);
 
         return new AutofacServiceProvider(builder.Build());
     }
@@ -192,13 +199,21 @@ public sealed class CompositionTests
     [Test]
     public async Task RegisterServices_NavSyncApi_ServesPlaceholderFunds()
     {
-        // Arrange
+        // Arrange — an empty progress store in place of Azure Tables: this checks the wiring, not storage.
+        var emptyStore = new Mock<IIsinProgressRepository>();
+        emptyStore
+            .Setup(x => x.QueryPartitionAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        _provider.Dispose();
+        _provider = Build(
+            new Dictionary<string, string?> { ["NavSync:CompanyFilter"] = "Schroder" },
+            b => b.RegisterInstance(emptyStore.Object).As<IIsinProgressRepository>());
         var api = ActivatorUtilities.CreateInstance<NavSyncApi>(_provider);
 
         // Act
         var result = await api.GetOverview(new DefaultHttpContext().Request, CancellationToken.None);
 
-        // Assert — the YR placeholder's funds, none processed yet (the Tables stub is empty).
+        // Assert — the YR placeholder's funds, none processed yet (the store is empty).
         Assert.That(result, Is.InstanceOf<OkObjectResult>());
         var dto = (NavSyncOverviewDto)((OkObjectResult)result).Value!;
         Assert.Multiple(() =>

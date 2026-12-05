@@ -47,17 +47,59 @@ public sealed class AzureDataTablesIsinProgressRepository : IIsinProgressReposit
         return found.HasValue ? FromRow(found.Value!) : null;
     }
 
-    public Task<IReadOnlyList<IsinProgressEntity>> QueryPartitionAsync(string partitionKey, CancellationToken ct = default)
+    public async Task<IReadOnlyList<IsinProgressEntity>> QueryPartitionAsync(string partitionKey, CancellationToken ct = default)
     {
-        _logger.Trace("Azure Data Tables IsinProgress is a stub — partition {0} empty", partitionKey);
-        return Task.FromResult<IReadOnlyList<IsinProgressEntity>>([]);
+        var rows = new List<IsinProgressEntity>();
+        await foreach (var row in _table
+                           .QueryAsync<AzureRow>(PartitionFilter(partitionKey), cancellationToken: ct)
+                           .ConfigureAwait(false))
+            rows.Add(FromRow(row));
+
+        _logger.Trace("IsinProgress partition {0} — {1} row(s)", partitionKey, rows.Count);
+        return rows;
     }
 
-    public Task<IReadOnlyList<IsinProgressStatus>> QueryPartitionStatusAsync(
+    public async Task<IReadOnlyList<IsinProgressStatus>> QueryPartitionStatusAsync(
         string partitionKey, StepId step, CancellationToken ct = default)
     {
-        _logger.Trace("Azure Data Tables IsinProgress is a stub — partition {0} empty", partitionKey);
-        return Task.FromResult<IReadOnlyList<IsinProgressStatus>>([]);
+        // Checked before the query, as the SQLite repository does.
+        if (step.Value is < 1 or > 10)
+            throw new ArgumentOutOfRangeException(
+                nameof(step), step, "Only steps 1-10 have an output column on the row.");
+
+        var outputColumn = $"Step{step.Value:00}Json";
+
+        // Selected server-side, so only this step's output column travels — not all ten.
+        string[] columns =
+        [
+            nameof(IsinProgressEntity.Isin), nameof(IsinProgressEntity.State), nameof(IsinProgressEntity.RunId),
+            nameof(IsinProgressEntity.NavDate), nameof(IsinProgressEntity.CurrentStep),
+            nameof(IsinProgressEntity.LatestProcessedNavDate), nameof(IsinProgressEntity.ProcessingStartedAt),
+            nameof(IsinProgressEntity.LastError), nameof(IsinProgressEntity.AttemptCount), outputColumn,
+        ];
+
+        var rows = new List<IsinProgressStatus>();
+        await foreach (var r in _table
+                           .QueryAsync<AzureRow>(PartitionFilter(partitionKey), select: columns, cancellationToken: ct)
+                           .ConfigureAwait(false))
+        {
+            rows.Add(new IsinProgressStatus
+            {
+                Isin = r.GetString(nameof(IsinProgressEntity.Isin)) ?? string.Empty,
+                State = ParseState(r.GetString(nameof(IsinProgressEntity.State))),
+                RunId = ReadRunId(r),
+                NavDate = r.GetDateTimeOffset(nameof(IsinProgressEntity.NavDate)),
+                CurrentStep = r.GetInt32(nameof(IsinProgressEntity.CurrentStep)) ?? 0,
+                LatestProcessedNavDate = r.GetDateTimeOffset(nameof(IsinProgressEntity.LatestProcessedNavDate)),
+                ProcessingStartedAt = r.GetDateTimeOffset(nameof(IsinProgressEntity.ProcessingStartedAt)),
+                LastError = r.GetString(nameof(IsinProgressEntity.LastError)),
+                AttemptCount = r.GetInt32(nameof(IsinProgressEntity.AttemptCount)) ?? 0,
+                OutputJson = r.GetString(outputColumn),
+            });
+        }
+
+        _logger.Trace("IsinProgress status {0}, step {1} — {2} row(s)", partitionKey, step.Value, rows.Count);
+        return rows;
     }
 
     public async Task UpsertAsync(IsinProgressEntity entity, CancellationToken ct = default)
@@ -76,8 +118,17 @@ public sealed class AzureDataTablesIsinProgressRepository : IIsinProgressReposit
     public Task UpsertBatchAsync(string partitionKey, IReadOnlyList<IsinProgressEntity> entities, CancellationToken ct = default) =>
         throw NotBuilt();
 
-    public Task DeleteAsync(string partitionKey, string rowKey, CancellationToken ct = default) =>
-        throw NotBuilt();
+    public async Task DeleteAsync(string partitionKey, string rowKey, CancellationToken ct = default)
+    {
+        // A missing row is not an error — the SDK treats Not Found on delete as done.
+        await _table.DeleteEntityAsync(partitionKey, rowKey, cancellationToken: ct).ConfigureAwait(false);
+
+        _logger.Trace("IsinProgress delete {0}/{1}", partitionKey, rowKey);
+    }
+
+    // CreateQueryFilter escapes the value, so a key can never change the filter's meaning.
+    private static string PartitionFilter(string partitionKey) =>
+        TableClient.CreateQueryFilter($"PartitionKey eq {partitionKey}");
 
     private static NotSupportedException NotBuilt() =>
         new("Azure Data Tables IsinProgress writes are not built yet — the repository is a stub.");
@@ -116,9 +167,7 @@ public sealed class AzureDataTablesIsinProgressRepository : IIsinProgressReposit
             ? Company.From(company)
             : default,
         State = ParseState(r.GetString(nameof(IsinProgressEntity.State))),
-        RunId = r.GetString(nameof(IsinProgressEntity.RunId)) is { Length: > 0 } runId
-            ? PipelineRunId.From(runId)
-            : null,
+        RunId = ReadRunId(r),
         NavDate = r.GetDateTimeOffset(nameof(IsinProgressEntity.NavDate)),
         CurrentStep = r.GetInt32(nameof(IsinProgressEntity.CurrentStep)) ?? 0,
         LatestProcessedNavDate = r.GetDateTimeOffset(nameof(IsinProgressEntity.LatestProcessedNavDate)),
@@ -136,6 +185,9 @@ public sealed class AzureDataTablesIsinProgressRepository : IIsinProgressReposit
         Step09Json = r.GetString(nameof(IsinProgressEntity.Step09Json)),
         Step10Json = r.GetString(nameof(IsinProgressEntity.Step10Json)),
     };
+
+    private static PipelineRunId? ReadRunId(AzureRow r) =>
+        r.GetString(nameof(IsinProgressEntity.RunId)) is { Length: > 0 } runId ? PipelineRunId.From(runId) : null;
 
     private static IsinProgressState ParseState(string? raw) =>
         Enum.TryParse<IsinProgressState>(raw, ignoreCase: false, out var state)

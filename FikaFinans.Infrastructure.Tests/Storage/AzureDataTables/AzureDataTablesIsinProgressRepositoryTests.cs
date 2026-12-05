@@ -164,7 +164,22 @@ public sealed class AzureDataTablesIsinProgressRepositoryTests
     }
 
     [Test]
-    public async Task QueryPartitionAsync_Stub_ReturnsEmpty()
+    public async Task QueryPartitionAsync_RowsInSeveralPartitions_ReturnsOnlyThatPartitionsRows()
+    {
+        // Arrange
+        await _sut.UpsertAsync(Row("LU0000000001"));
+        await _sut.UpsertAsync(Row("LU0000000002"));
+        await _sut.UpsertAsync(Row("LU0000000003", partition: "other"));
+
+        // Act
+        var rows = await _sut.QueryPartitionAsync(Partition);
+
+        // Assert
+        Assert.That(rows.Select(r => r.Isin), Is.EquivalentTo(new[] { "LU0000000001", "LU0000000002" }));
+    }
+
+    [Test]
+    public async Task QueryPartitionAsync_EmptyPartition_ReturnsEmptyList()
     {
         // Act
         var rows = await _sut.QueryPartitionAsync(Partition);
@@ -174,13 +189,99 @@ public sealed class AzureDataTablesIsinProgressRepositoryTests
     }
 
     [Test]
-    public async Task QueryPartitionStatusAsync_Stub_ReturnsEmpty()
+    public async Task QueryPartitionStatusAsync_Step2_CarriesStep02JsonOnly()
     {
+        // Arrange — every neighbouring output column filled, so the wrong one would show.
+        await _sut.UpsertAsync(Row(FundIsin, step01: "step1", step02: "step2", step03: "step3"));
+
         // Act
-        var rows = await _sut.QueryPartitionStatusAsync(Partition, StepId.DataLoader);
+        var rows = await _sut.QueryPartitionStatusAsync(Partition, StepId.MetricsCalculator);
 
         // Assert
-        Assert.That(rows, Is.Empty);
+        Assert.That(rows.Single().OutputJson, Is.EqualTo("step2"));
+    }
+
+    [Test]
+    public async Task QueryPartitionStatusAsync_Step10_CarriesStep10Json()
+    {
+        // Arrange — the two-digit column name, at the top of the range.
+        await _sut.UpsertAsync(Row(FundIsin, step01: "step1", step10: "step10"));
+
+        // Act
+        var rows = await _sut.QueryPartitionStatusAsync(Partition, StepId.PortfolioConstructor);
+
+        // Assert
+        Assert.That(rows.Single().OutputJson, Is.EqualTo("step10"));
+    }
+
+    [Test]
+    public async Task QueryPartitionStatusAsync_StepNotStored_OutputJsonIsNull()
+    {
+        // Arrange
+        await _sut.UpsertAsync(Row(FundIsin, step01: "step1"));
+
+        // Act
+        var rows = await _sut.QueryPartitionStatusAsync(Partition, StepId.MetricsCalculator);
+
+        // Assert
+        Assert.That(rows.Single().OutputJson, Is.Null);
+    }
+
+    [Test]
+    public async Task QueryPartitionStatusAsync_Row_CarriesTheStatusColumns()
+    {
+        // Arrange
+        var started = new DateTimeOffset(2026, 6, 5, 12, 0, 0, TimeSpan.Zero);
+        await _sut.UpsertAsync(new IsinProgressEntity
+        {
+            PartitionKey = Partition, RowKey = FundIsin, Isin = FundIsin,
+            State = IsinProgressState.Processing, RunId = PipelineRunId.From("run-1"),
+            CurrentStep = 2, ProcessingStartedAt = started, LastError = "boom", AttemptCount = 3,
+        });
+
+        // Act
+        var row = (await _sut.QueryPartitionStatusAsync(Partition, StepId.MetricsCalculator)).Single();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.Isin, Is.EqualTo(FundIsin));
+            Assert.That(row.State, Is.EqualTo(IsinProgressState.Processing));
+            Assert.That(row.RunId, Is.EqualTo(PipelineRunId.From("run-1")));
+            Assert.That(row.CurrentStep, Is.EqualTo(2));
+            Assert.That(row.ProcessingStartedAt, Is.EqualTo(started));
+            Assert.That(row.LastError, Is.EqualTo("boom"));
+            Assert.That(row.AttemptCount, Is.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public async Task QueryPartitionStatusAsync_DefaultStepId_Throws()
+    {
+        // default(StepId) is the one way to hold a step with no column.
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => _sut.QueryPartitionStatusAsync(Partition, default));
+    }
+
+    [Test]
+    public async Task DeleteAsync_RemovesTargetRow()
+    {
+        // Arrange
+        await _sut.UpsertAsync(Row("LU0000000001"));
+        await _sut.UpsertAsync(Row("LU0000000002"));
+
+        // Act
+        await _sut.DeleteAsync(Partition, "LU0000000001");
+
+        // Assert
+        var rows = await _sut.QueryPartitionAsync(Partition);
+        Assert.That(rows.Select(r => r.Isin), Is.EqualTo(new[] { "LU0000000002" }));
+    }
+
+    [Test]
+    public async Task DeleteAsync_MissingRow_DoesNotThrow()
+    {
+        await Assert.DoesNotThrowAsync(() => _sut.DeleteAsync(Partition, FundIsin));
     }
 
     [Test]
@@ -193,10 +294,21 @@ public sealed class AzureDataTablesIsinProgressRepositoryTests
         await Assert.ThrowsAsync<NotSupportedException>(() => _sut.UpsertBatchAsync(Partition, entities));
     }
 
-    [Test]
-    public async Task DeleteAsync_Stub_ThrowsNotSupported()
+    private static IsinProgressEntity Row(
+        string isin,
+        string partition = Partition,
+        string? step01 = null,
+        string? step02 = null,
+        string? step03 = null,
+        string? step10 = null) => new()
     {
-        // Act & Assert
-        await Assert.ThrowsAsync<NotSupportedException>(() => _sut.DeleteAsync(Partition, FundIsin));
-    }
+        PartitionKey = partition,
+        RowKey = isin,
+        Isin = isin,
+        State = IsinProgressState.Free,
+        Step01Json = step01,
+        Step02Json = step02,
+        Step03Json = step03,
+        Step10Json = step10,
+    };
 }
