@@ -1,6 +1,13 @@
 import { navSyncOverviewFixture } from "@/lib/nav-sync/fixtures/nav-sync-overview";
 import type { NavSyncOverviewDto } from "@/lib/types";
 
+/**
+ * `true` while `loadNavSyncOverview` returns the sample fixture. The page then shows the "Sample data" banner and
+ * hides the "Updated" time, so fake data is never mistaken for real. Set it to `false` (or delete it, with the
+ * banner) when the loader calls `GET /api/nav-sync`.
+ */
+export const NAV_SYNC_IS_SAMPLE = true;
+
 /** How long the fake backend "takes", so the loading state is visible. */
 export const NAV_SYNC_FAKE_DELAY_MS = 400;
 

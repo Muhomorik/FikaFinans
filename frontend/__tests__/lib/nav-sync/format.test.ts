@@ -4,7 +4,7 @@ import {
   NAV_SYNC_STATUS_META,
   NAV_SYNC_STEP_STATE_LABEL,
   formatNavDate,
-  formatReadTime,
+  formatUpdatedAt,
   groupOf,
 } from "@/lib/nav-sync/format";
 import type { NavSyncStatus } from "@/lib/types";
@@ -19,19 +19,21 @@ describe("formatNavDate", () => {
   });
 });
 
-describe("formatReadTime", () => {
-  it("formats an ISO time as 24-hour HH:MM", () => {
-    expect(formatReadTime("2026-11-28T08:15:00+00:00")).toMatch(/^\d{2}:\d{2}$/);
+describe("formatUpdatedAt", () => {
+  it("formats a timestamp as local yyyy-MM-dd HH:mm", () => {
+    const local = new Date(2026, 11, 3, 8, 4);
+
+    expect(formatUpdatedAt(local.toISOString())).toBe("2026-12-03 08:04");
   });
 
-  it("uses the viewer's local time, with midnight as 00:xx", () => {
+  it("uses 24-hour time, with midnight as 00:xx", () => {
     const local = new Date(2026, 10, 28, 0, 5);
 
-    expect(formatReadTime(local.toISOString())).toBe("00:05");
+    expect(formatUpdatedAt(local.toISOString())).toBe("2026-11-28 00:05");
   });
 
   it("returns an unparseable value unchanged", () => {
-    expect(formatReadTime("not a time")).toBe("not a time");
+    expect(formatUpdatedAt("not a time")).toBe("not a time");
   });
 });
 

@@ -10,14 +10,16 @@ export function formatNavDate(value: string | null): string {
 }
 
 /**
- * Formats a `DateTimeOffset` ISO string as 24-hour `HH:MM` in the viewer's time zone, e.g. "08:15".
- * Time-dependent, so only call it after mount (the page is a static export), never while pre-rendering.
- * Anything that isn't a valid date comes back unchanged.
+ * Formats a `DateTimeOffset` ISO string as `yyyy-MM-dd HH:mm` (24-hour) in the viewer's time zone,
+ * e.g. "2026-12-03 08:04". Time-dependent, so only call it after mount (the page is a static export),
+ * never while pre-rendering. Anything that isn't a valid date comes back unchanged.
  */
-export function formatReadTime(timestamp: string): string {
-  const readAt = new Date(timestamp);
-  if (Number.isNaN(readAt.getTime())) return timestamp;
-  return readAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+export function formatUpdatedAt(timestamp: string): string {
+  const updated = new Date(timestamp);
+  if (Number.isNaN(updated.getTime())) return timestamp;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const date = `${updated.getFullYear()}-${pad(updated.getMonth() + 1)}-${pad(updated.getDate())}`;
+  return `${date} ${pad(updated.getHours())}:${pad(updated.getMinutes())}`;
 }
 
 /** The filter pills. A group is a set of statuses: `waiting` = `new` + `changed`. Not part of the API. */

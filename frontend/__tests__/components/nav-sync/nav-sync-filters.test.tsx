@@ -13,6 +13,7 @@ function setup(overrides: Partial<React.ComponentProps<typeof NavSyncFilters>> =
     onGroupChange: vi.fn(),
     search: "",
     onSearchChange: vi.fn(),
+    updatedAt: null,
     ...overrides,
   };
   render(<NavSyncFilters {...props} />);
@@ -59,16 +60,28 @@ describe("NavSyncFilters", () => {
     expect(screen.getByRole("button", { name: "Waiting 3" })).toHaveAttribute("title", "New NAV, or never analysed");
   });
 
+  it("says when the overview was updated, in local time", () => {
+    setup({ updatedAt: new Date(2026, 11, 3, 8, 4).toISOString() });
+
+    expect(screen.getByText("Updated 2026-12-03 08:04")).toBeInTheDocument();
+  });
+
+  it("says nothing about an update when there is no real one", () => {
+    setup({ updatedAt: null });
+
+    expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument();
+  });
+
   it("has a labelled search box showing the current text", () => {
     setup({ search: "china" });
 
-    expect(screen.getByRole("searchbox", { name: "Search ISIN or name" })).toHaveValue("china");
+    expect(screen.getByRole("searchbox", { name: "Search fund or ISIN" })).toHaveValue("china");
   });
 
   it("reports what is typed in the search box", async () => {
     const { onSearchChange } = setup();
 
-    await userEvent.type(screen.getByRole("searchbox", { name: "Search ISIN or name" }), "x");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search fund or ISIN" }), "x");
 
     expect(onSearchChange).toHaveBeenCalledWith("x");
   });

@@ -4,7 +4,10 @@ import NavSyncPage, { metadata } from "@/app/nav-sync/page";
 import { navSyncOverviewFixture } from "@/lib/nav-sync/fixtures/nav-sync-overview";
 import { loadNavSyncOverview } from "@/lib/nav-sync/load-nav-sync-overview";
 
-vi.mock("@/lib/nav-sync/load-nav-sync-overview", () => ({ loadNavSyncOverview: vi.fn() }));
+vi.mock("@/lib/nav-sync/load-nav-sync-overview", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/nav-sync/load-nav-sync-overview")>()),
+  loadNavSyncOverview: vi.fn(),
+}));
 
 describe("NavSyncPage", () => {
   beforeEach(() => {

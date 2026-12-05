@@ -1,11 +1,17 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NavSyncView } from "@/components/nav-sync/nav-sync-view";
 import { navSyncOverviewFixture } from "@/lib/nav-sync/fixtures/nav-sync-overview";
 import { loadNavSyncOverview } from "@/lib/nav-sync/load-nav-sync-overview";
 
-vi.mock("@/lib/nav-sync/load-nav-sync-overview", () => ({ loadNavSyncOverview: vi.fn() }));
+const flags = vi.hoisted(() => ({ sample: true }));
+vi.mock("@/lib/nav-sync/load-nav-sync-overview", () => ({
+  loadNavSyncOverview: vi.fn(),
+  get NAV_SYNC_IS_SAMPLE() {
+    return flags.sample;
+  },
+}));
 
 const { funds } = navSyncOverviewFixture;
 const loader = vi.mocked(loadNavSyncOverview);
@@ -17,6 +23,7 @@ function dataRows(): HTMLElement[] {
 
 describe("NavSyncView", () => {
   beforeEach(() => {
+    flags.sample = true;
     loader.mockReset();
     loader.mockImplementation(() => Promise.resolve(structuredClone(navSyncOverviewFixture)));
   });
@@ -30,15 +37,31 @@ describe("NavSyncView", () => {
     expect(screen.queryByText("Loading NAV Sync…")).not.toBeInTheDocument();
   });
 
-  it("shows the summary with the sample-data note", async () => {
+  it("names the company filter", async () => {
     render(<NavSyncView />);
 
     expect(await screen.findByText("Schroder")).toBeInTheDocument();
-    expect(screen.getByText("16 funds")).toBeInTheDocument();
-    expect(screen.getByText("Sample data, backend not connected")).toBeInTheDocument();
+    expect(screen.getByText("Company:")).toBeInTheDocument();
   });
 
-  it("narrows the table to a group when its chip is clicked", async () => {
+  it("shows the sample-data banner, and no update time, while the data is sample data", async () => {
+    render(<NavSyncView />);
+    await screen.findAllByRole("row");
+
+    expect(screen.getByRole("status")).toHaveTextContent("Sample data · backend not connected");
+    expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument();
+  });
+
+  it("shows the update time, and no banner, once the data is real", async () => {
+    flags.sample = false;
+    render(<NavSyncView />);
+    await screen.findAllByRole("row");
+
+    expect(screen.getByText(/^Updated \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)).toBeInTheDocument();
+    expect(screen.queryByText(/Sample data/)).not.toBeInTheDocument();
+  });
+
+  it("narrows the list to a group when its pill is clicked", async () => {
     render(<NavSyncView />);
     await screen.findAllByRole("row");
 
@@ -52,8 +75,7 @@ describe("NavSyncView", () => {
     render(<NavSyncView />);
     await screen.findAllByRole("row");
 
-    const firstThree = dataRows().slice(0, 3);
-    for (const row of firstThree) {
+    for (const row of dataRows().slice(0, 3)) {
       expect(row).toHaveTextContent(/New NAV|Not analysed yet/);
     }
   });
@@ -62,36 +84,19 @@ describe("NavSyncView", () => {
     render(<NavSyncView />);
     await screen.findAllByRole("row");
 
-    await userEvent.type(screen.getByRole("searchbox", { name: "Search ISIN or name" }), "taiwanese");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search fund or ISIN" }), "taiwanese");
 
     expect(dataRows()).toHaveLength(1);
-    expect(screen.getByText("Schroder ISF Taiwanese Equity")).toBeInTheDocument();
+    expect(within(dataRows()[0]).getByText("Schroder ISF Taiwanese Equity")).toBeInTheDocument();
   });
 
   it("shows the empty state when nothing matches", async () => {
     render(<NavSyncView />);
     await screen.findAllByRole("row");
 
-    await userEvent.type(screen.getByRole("searchbox", { name: "Search ISIN or name" }), "zzz");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search fund or ISIN" }), "zzz");
 
     expect(screen.getByText("No funds match")).toBeInTheDocument();
-  });
-
-  it("loads again when Refresh is clicked", async () => {
-    render(<NavSyncView />);
-    await screen.findAllByRole("row");
-
-    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
-
-    expect(loader).toHaveBeenCalledTimes(2);
-    expect(await screen.findAllByRole("row")).toHaveLength(funds.length + 1);
-  });
-
-  it("disables Refresh while loading", async () => {
-    loader.mockImplementation(() => new Promise(() => {}));
-    render(<NavSyncView />);
-
-    expect(screen.getByRole("button", { name: "Refresh" })).toBeDisabled();
   });
 
   it("shows the error and loads again on Retry when the load fails", async () => {

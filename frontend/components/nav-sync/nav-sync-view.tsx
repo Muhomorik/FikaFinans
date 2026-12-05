@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { NavSyncFilters } from "@/components/nav-sync/nav-sync-filters";
+import { NavSyncList } from "@/components/nav-sync/nav-sync-list";
+import { NavSyncScope } from "@/components/nav-sync/nav-sync-scope";
 import { NavSyncSkeleton } from "@/components/nav-sync/nav-sync-skeleton";
-import { NavSyncSummary } from "@/components/nav-sync/nav-sync-summary";
-import { NavSyncTable } from "@/components/nav-sync/nav-sync-table";
+import { SampleDataBanner } from "@/components/sample-data-banner";
 import { Button } from "@/components/ui/button";
 import { filterNavSyncFunds } from "@/lib/nav-sync/filter";
 import type { NavSyncGroup } from "@/lib/nav-sync/format";
-import { loadNavSyncOverview } from "@/lib/nav-sync/load-nav-sync-overview";
+import { NAV_SYNC_IS_SAMPLE, loadNavSyncOverview } from "@/lib/nav-sync/load-nav-sync-overview";
 import type { NavSyncOverviewDto } from "@/lib/types";
 
 type LoadState =
@@ -40,7 +41,7 @@ export function NavSyncView() {
     return () => controller.abort("unmounted");
   }, [attempt]);
 
-  const reload = () => {
+  const retry = () => {
     setState({ kind: "loading" });
     setAttempt((n) => n + 1);
   };
@@ -48,10 +49,7 @@ export function NavSyncView() {
   if (state.kind === "loading") {
     return (
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <p role="status" className="text-sm text-muted-foreground">Loading NAV Sync…</p>
-          <ReloadButton onClick={reload} disabled />
-        </div>
+        <p role="status" className="sr-only">Loading NAV Sync…</p>
         <NavSyncSkeleton />
       </div>
     );
@@ -64,7 +62,7 @@ export function NavSyncView() {
           <p className="font-serif text-xl font-bold tracking-tight">Couldn&apos;t load NAV Sync</p>
           <p className="mt-1 font-mono text-xs text-muted-foreground">{state.message}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={reload}>
+        <Button variant="outline" size="sm" onClick={retry}>
           <RefreshCw data-icon="inline-start" />
           Retry
         </Button>
@@ -77,34 +75,17 @@ export function NavSyncView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <NavSyncSummary
-          readAt={overview.readAt}
-          companyFilter={overview.company}
-          total={overview.counts.total}
-          isSample
-        />
-        <ReloadButton onClick={reload} />
-      </div>
-
+      {NAV_SYNC_IS_SAMPLE && <SampleDataBanner reason="backend not connected" />}
+      <NavSyncScope company={overview.company} />
       <NavSyncFilters
         counts={overview.counts}
         group={group}
         onGroupChange={setGroup}
         search={search}
         onSearchChange={setSearch}
+        updatedAt={NAV_SYNC_IS_SAMPLE ? null : overview.readAt}
       />
-
-      <NavSyncTable funds={visibleFunds} steps={overview.steps} />
+      <NavSyncList funds={visibleFunds} steps={overview.steps} />
     </div>
-  );
-}
-
-function ReloadButton({ onClick, disabled = false }: { onClick: () => void; disabled?: boolean }) {
-  return (
-    <Button variant="outline" size="sm" onClick={onClick} disabled={disabled}>
-      <RefreshCw data-icon="inline-start" />
-      Refresh
-    </Button>
   );
 }
