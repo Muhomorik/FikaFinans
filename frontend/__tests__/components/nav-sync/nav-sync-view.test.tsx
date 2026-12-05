@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NavSyncView } from "@/components/nav-sync/nav-sync-view";
@@ -97,6 +97,20 @@ describe("NavSyncView", () => {
     await userEvent.type(screen.getByRole("searchbox", { name: "Search fund or ISIN" }), "zzz");
 
     expect(screen.getByText("No funds match")).toBeInTheDocument();
+  });
+
+  it("refreshes quietly when the window gets focus: the list stays on screen", async () => {
+    render(<NavSyncView />);
+    await screen.findAllByRole("row");
+    await act(async () => {}); // let React attach the focus listener
+
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Loading NAV Sync…")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("row")).toHaveLength(funds.length + 1);
   });
 
   it("shows the error and loads again on Retry when the load fails", async () => {

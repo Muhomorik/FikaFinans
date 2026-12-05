@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { NavSyncFilters } from "@/components/nav-sync/nav-sync-filters";
 import { NavSyncList } from "@/components/nav-sync/nav-sync-list";
@@ -10,41 +10,17 @@ import { SampleDataBanner } from "@/components/sample-data-banner";
 import { Button } from "@/components/ui/button";
 import { filterNavSyncFunds } from "@/lib/nav-sync/filter";
 import type { NavSyncGroup } from "@/lib/nav-sync/format";
-import { NAV_SYNC_IS_SAMPLE, loadNavSyncOverview } from "@/lib/nav-sync/load-nav-sync-overview";
-import type { NavSyncOverviewDto } from "@/lib/types";
-
-type LoadState =
-  | { kind: "loading" }
-  | { kind: "ready"; overview: NavSyncOverviewDto }
-  | { kind: "error"; message: string };
+import { NAV_SYNC_IS_SAMPLE } from "@/lib/nav-sync/load-nav-sync-overview";
+import { useNavSyncOverview } from "@/lib/nav-sync/use-nav-sync-overview";
 
 /**
- * The NAV Sync page body. Loads the overview after mount (the site is a static export, there's no server),
- * then lets you filter by group and search. Read-only: nothing here starts a run.
+ * The NAV Sync page body: loading, error, or the overview with filters and search. Read-only, nothing here
+ * starts a run. Keeps itself fresh (see `useNavSyncOverview`), so there is no Refresh button.
  */
 export function NavSyncView() {
-  const [state, setState] = useState<LoadState>({ kind: "loading" });
-  const [attempt, setAttempt] = useState(0);
+  const { state, retry } = useNavSyncOverview();
   const [group, setGroup] = useState<NavSyncGroup | null>(null);
   const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    loadNavSyncOverview(controller.signal)
-      .then((overview) => setState({ kind: "ready", overview }))
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setState({ kind: "error", message: error instanceof Error ? error.message : String(error) });
-      });
-
-    return () => controller.abort("unmounted");
-  }, [attempt]);
-
-  const retry = () => {
-    setState({ kind: "loading" });
-    setAttempt((n) => n + 1);
-  };
 
   if (state.kind === "loading") {
     return (

@@ -24,6 +24,12 @@ describe("NavSyncPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "NAV Sync" })).toBeInTheDocument();
   });
 
+  it("warns about the free tier above the section", () => {
+    render(<NavSyncPage />);
+
+    expect(screen.getByRole("note")).toHaveTextContent("Free tier");
+  });
+
   it("shows the site navigation", () => {
     render(<NavSyncPage />);
 

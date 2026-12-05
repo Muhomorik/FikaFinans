@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { RefreshCcw } from "lucide-react";
+import { FreeTierBanner } from "@/components/free-tier-banner";
 import { NavSyncView } from "@/components/nav-sync/nav-sync-view";
 import { SectionHeader } from "@/components/section-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -15,6 +16,9 @@ export default function NavSyncPage() {
       <SiteHeader />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
         <div className="animate-fade-up">
+          <div className="mb-6">
+            <FreeTierBanner />
+          </div>
           <SectionHeader
             title="NAV Sync"
             subtitle="YieldRaccoon · progress table"
