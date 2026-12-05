@@ -21,15 +21,34 @@ describe("NavSyncStatusLabel", () => {
     expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("tints statuses that need attention with the brand colour", () => {
+  it("outlines a fund that was never analysed", () => {
     render(<NavSyncStatusLabel status="new" />);
 
-    expect(screen.getByText("Not analysed yet").parentElement).toHaveClass("text-primary");
+    const chip = screen.getByText("Not analysed yet").parentElement;
+    expect(chip).toHaveClass("border-primary", "text-primary", "bg-card");
   });
 
-  it("keeps settled statuses neutral", () => {
+  it("tints a fund with new NAV with the brand colour", () => {
+    render(<NavSyncStatusLabel status="changed" />);
+
+    expect(screen.getByText("New NAV").parentElement).toHaveClass("bg-primary/10", "text-primary");
+  });
+
+  it("shows a pulsing pip instead of an icon while analysing", () => {
+    const { container } = render(<NavSyncStatusLabel status="processing" />);
+
+    expect(container.querySelector("svg")).toBeNull();
+    const pip = container.querySelector('[data-slot="pip"]');
+    expect(pip).toHaveAttribute("aria-hidden", "true");
+    expect(pip).toHaveClass("motion-safe:animate-pulse");
+    expect(screen.getByText("Analysing").parentElement).toHaveClass("bg-primary/10", "text-primary");
+  });
+
+  it("keeps a finished fund muted", () => {
     render(<NavSyncStatusLabel status="upToDate" />);
 
-    expect(screen.getByText("Up to date").parentElement).not.toHaveClass("text-primary");
+    const chip = screen.getByText("Up to date").parentElement;
+    expect(chip).toHaveClass("bg-muted", "text-muted-foreground");
+    expect(chip).not.toHaveClass("text-primary");
   });
 });

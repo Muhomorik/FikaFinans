@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   NAV_SYNC_GROUP_META,
   NAV_SYNC_STATUS_META,
+  NAV_SYNC_STEP_STATE_LABEL,
   formatNavDate,
   formatReadTime,
   groupOf,
@@ -53,11 +54,23 @@ describe("metadata", () => {
     expect(NAV_SYNC_STATUS_META.upToDate.label).toBe("Up to date");
   });
 
-  it("has an icon and a tone for every status", () => {
-    for (const status of ["new", "changed", "processing", "upToDate"] as const) {
+  it("has a look for every status, and an icon for all but Analysing (which pulses instead)", () => {
+    expect(NAV_SYNC_STATUS_META.new).toMatchObject({ tone: "outline" });
+    expect(NAV_SYNC_STATUS_META.changed).toMatchObject({ tone: "tint" });
+    expect(NAV_SYNC_STATUS_META.processing).toMatchObject({ tone: "tint", icon: null });
+    expect(NAV_SYNC_STATUS_META.upToDate).toMatchObject({ tone: "muted" });
+    for (const status of ["new", "changed", "upToDate"] as const) {
       expect(NAV_SYNC_STATUS_META[status].icon, status).toBeTruthy();
-      expect(NAV_SYNC_STATUS_META[status].tone, status).toBeTruthy();
     }
+  });
+
+  it("names a step state in words", () => {
+    expect(NAV_SYNC_STEP_STATE_LABEL).toEqual({
+      done: "done",
+      running: "running",
+      failed: "failed",
+      pending: "not run yet",
+    });
   });
 
   it("has a label and a hint for every group", () => {

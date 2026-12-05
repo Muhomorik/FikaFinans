@@ -1,5 +1,5 @@
-import { ArrowUp, Check, RefreshCw, Sparkles, type LucideIcon } from "lucide-react";
-import type { NavSyncStatus } from "@/lib/types";
+import { ArrowUp, Check, Sparkles, type LucideIcon } from "lucide-react";
+import type { NavSyncStatus, NavSyncStepState } from "@/lib/types";
 
 /**
  * Formats a backend `DateOnly` (`yyyy-MM-dd`) for display. The design shows the digits as the API sends them,
@@ -37,23 +37,33 @@ export function groupOf(status: NavSyncStatus): NavSyncGroup {
 }
 
 /**
- * How a status looks. `primary` is the brand tint (needs attention), `neutral` is plain text.
- * No green, red or amber: those are reserved for market state in DESIGN.md.
+ * How a status chip looks, using brand tints only (no green, red or amber: those are reserved for market state
+ * in DESIGN.md). `outline` = brand border on the card, `tint` = brand text on a light brand wash,
+ * `muted` = settled, quiet.
  */
-export type NavSyncTone = "primary" | "neutral";
+export type NavSyncTone = "outline" | "tint" | "muted";
 
 export interface NavSyncStatusMeta {
   label: string;
-  icon: LucideIcon;
+  /** `null` for Analysing, which shows a pulsing pip instead. */
+  icon: LucideIcon | null;
   tone: NavSyncTone;
 }
 
 /** Plain-word label, icon and tone per status, as in the "NAV Sync View" design. */
 export const NAV_SYNC_STATUS_META: Record<NavSyncStatus, NavSyncStatusMeta> = {
-  new: { label: "Not analysed yet", icon: Sparkles, tone: "primary" },
-  changed: { label: "New NAV", icon: ArrowUp, tone: "primary" },
-  processing: { label: "Analysing", icon: RefreshCw, tone: "neutral" },
-  upToDate: { label: "Up to date", icon: Check, tone: "neutral" },
+  new: { label: "Not analysed yet", icon: Sparkles, tone: "outline" },
+  changed: { label: "New NAV", icon: ArrowUp, tone: "tint" },
+  processing: { label: "Analysing", icon: null, tone: "tint" },
+  upToDate: { label: "Up to date", icon: Check, tone: "muted" },
+};
+
+/** A pipeline step's state in words, for the run dots' tooltips. */
+export const NAV_SYNC_STEP_STATE_LABEL: Record<NavSyncStepState, string> = {
+  done: "done",
+  running: "running",
+  failed: "failed",
+  pending: "not run yet",
 };
 
 export interface NavSyncGroupMeta {

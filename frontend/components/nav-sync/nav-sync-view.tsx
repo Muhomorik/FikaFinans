@@ -95,7 +95,7 @@ export function NavSyncView() {
         onSearchChange={setSearch}
       />
 
-      <NavSyncTable funds={visibleFunds} />
+      <NavSyncTable funds={visibleFunds} steps={overview.steps} />
     </div>
   );
 }

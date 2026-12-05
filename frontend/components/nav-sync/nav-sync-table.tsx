@@ -1,12 +1,13 @@
+import { NavSyncRunDots } from "@/components/nav-sync/nav-sync-run-dots";
 import { NavSyncStatusLabel } from "@/components/nav-sync/nav-sync-status";
 import { formatNavDate } from "@/lib/nav-sync/format";
-import type { NavSyncFundDto } from "@/lib/types";
+import type { NavSyncFundDto, NavSyncStepDto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const HEADER = "px-4 py-2.5 text-left text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground";
 
 /** The NAV Sync fund table. Read-only: nothing on it starts a run. */
-export function NavSyncTable({ funds }: { funds: NavSyncFundDto[] }) {
+export function NavSyncTable({ funds, steps }: { funds: NavSyncFundDto[]; steps: NavSyncStepDto[] }) {
   if (funds.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center">
@@ -27,6 +28,7 @@ export function NavSyncTable({ funds }: { funds: NavSyncFundDto[] }) {
             <th scope="col" className={HEADER}>Fund</th>
             <th scope="col" className={HEADER}>Latest NAV</th>
             <th scope="col" className={HEADER}>Last analysed</th>
+            <th scope="col" className={HEADER}>Run</th>
           </tr>
         </thead>
         <tbody>
@@ -49,6 +51,9 @@ export function NavSyncTable({ funds }: { funds: NavSyncFundDto[] }) {
                 )}
               >
                 {formatNavDate(fund.lastAnalysedNavDate)}
+              </td>
+              <td className="px-4 py-2.5 whitespace-nowrap">
+                <NavSyncRunDots steps={fund.steps} stepNames={steps} />
               </td>
             </tr>
           ))}
