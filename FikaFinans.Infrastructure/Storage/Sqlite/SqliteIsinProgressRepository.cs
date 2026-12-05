@@ -1,6 +1,7 @@
 using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Pipeline;
 using FikaFinans.Infrastructure.Bank.Persistence;
 using FikaFinans.Infrastructure.Storage.Sqlite.Entities;
@@ -123,6 +124,7 @@ public sealed class SqliteIsinProgressRepository : IIsinProgressRepository
     private static void CopyInto(IsinProgressRow row, IsinProgressEntity e)
     {
         row.Isin = e.Isin;
+        row.Company = e.Company.Value ?? string.Empty;
         row.State = e.State.ToString();
         row.RunId = e.RunId?.Value;
         row.NavDate = e.NavDate;
@@ -148,6 +150,7 @@ public sealed class SqliteIsinProgressRepository : IIsinProgressRepository
         PartitionKey = r.PartitionKey,
         RowKey = r.RowKey,
         Isin = r.Isin,
+        Company = new Company(r.Company),
         State = ParseState(r.State),
         RunId = r.RunId is null ? null : new PipelineRunId(r.RunId),
         NavDate = r.NavDate,

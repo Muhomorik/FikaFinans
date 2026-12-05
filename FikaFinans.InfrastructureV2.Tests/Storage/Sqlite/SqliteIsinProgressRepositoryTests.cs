@@ -2,6 +2,7 @@ using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Infrastructure.Bank.Persistence;
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Pipeline;
 using FikaFinans.Infrastructure.Storage.Sqlite;
 using Microsoft.Data.Sqlite;
@@ -89,6 +90,24 @@ public sealed class SqliteIsinProgressRepositoryTests
             Assert.That(roundTripped.LastError, Is.EqualTo("none"));
             Assert.That(roundTripped.AttemptCount, Is.EqualTo(1));
         });
+    }
+
+    [Test]
+    public async Task UpsertAsync_WithCompany_RoundTripsCompany()
+    {
+        var entity = new IsinProgressEntity
+        {
+            PartitionKey = Partition,
+            RowKey = "LU0000000001",
+            Isin = "LU0000000001",
+            State = IsinProgressState.Free,
+            Company = new Company("State Street Global Advisors"),
+        };
+
+        await _sut.UpsertAsync(entity);
+
+        var roundTripped = await _sut.GetAsync(Partition, "LU0000000001");
+        Assert.That(roundTripped!.Company, Is.EqualTo(new Company("State Street Global Advisors")));
     }
 
     [Test]

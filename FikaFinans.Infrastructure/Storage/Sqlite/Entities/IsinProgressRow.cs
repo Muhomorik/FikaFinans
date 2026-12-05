@@ -13,6 +13,7 @@ public sealed class IsinProgressRow
     public string RowKey { get; set; } = string.Empty;
 
     public string Isin { get; set; } = string.Empty;
+    public string Company { get; set; } = string.Empty;
     public string State { get; set; } = string.Empty;
     public string? RunId { get; set; }
     public DateTimeOffset? NavDate { get; set; }

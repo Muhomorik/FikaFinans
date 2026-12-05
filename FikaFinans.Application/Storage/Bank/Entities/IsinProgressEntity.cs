@@ -1,3 +1,4 @@
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Pipeline;
 
 namespace FikaFinans.Application.Storage.Bank.Entities;
@@ -20,6 +21,7 @@ namespace FikaFinans.Application.Storage.Bank.Entities;
 public sealed class IsinProgressEntity : TableEntity
 {
     public string Isin { get; init; } = string.Empty;
+    public Company Company { get; init; }
     public IsinProgressState State { get; init; }
     public PipelineRunId? RunId { get; init; }
 
