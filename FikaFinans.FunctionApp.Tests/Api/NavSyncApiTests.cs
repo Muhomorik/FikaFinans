@@ -63,7 +63,7 @@ public sealed class NavSyncApiTests
         Assert.Multiple(() =>
         {
             Assert.That(dto!.ReadAt, Is.EqualTo(expected.ReadAt));
-            Assert.That(dto.CompanyFilter, Is.EqualTo(expected.CompanyFilter));
+            Assert.That(dto.Company, Is.EqualTo(expected.Company));
             Assert.That(dto.Counts, Is.EqualTo(expected.Counts));
             Assert.That(dto.Funds, Is.EqualTo(expected.Funds));
         });

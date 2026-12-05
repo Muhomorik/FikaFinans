@@ -29,7 +29,7 @@ public sealed class NavSyncOverviewDtoTests
         Assert.Multiple(() =>
         {
             Assert.That(dto.ReadAt, Is.EqualTo(ReadAt));
-            Assert.That(dto.CompanyFilter, Is.EqualTo("Schroder"));
+            Assert.That(dto.Company, Is.EqualTo("Schroder"));
         });
     }
 
@@ -47,7 +47,7 @@ public sealed class NavSyncOverviewDtoTests
         var dto = NavSyncOverviewDto.FromOverview(overview);
 
         // Assert
-        Assert.That(dto.Counts, Is.EqualTo(new NavSyncCountsDto(Total: 4, WillRaise: 2, InRun: 1, UpToDate: 1)));
+        Assert.That(dto.Counts, Is.EqualTo(new NavSyncCountsDto(Total: 4, Waiting: 2, Analysing: 1, UpToDate: 1)));
     }
 
     [Test]
@@ -65,9 +65,9 @@ public sealed class NavSyncOverviewDtoTests
             Name: "Fund LU0240877869",
             CompanyName: "Schroder",
             LatestNavDate: new DateOnly(2026, 11, 27),
-            LastProcessedNavDate: new DateOnly(2026, 11, 20),
+            LastAnalysedNavDate: new DateOnly(2026, 11, 20),
             Status: "changed",
-            Group: "willRaise")));
+            Steps: null)));
     }
 
     [Test]
@@ -77,24 +77,35 @@ public sealed class NavSyncOverviewDtoTests
         var fund = NavSyncOverviewDto.FromOverview(Overview(Fund("LU0240877869", NavSyncStatusKind.New))).Funds.Single();
 
         // Assert
-        Assert.That(fund.LastProcessedNavDate, Is.Null);
+        Assert.That(fund.LastAnalysedNavDate, Is.Null);
     }
 
-    [TestCase(NavSyncStatusKind.New, "new", "willRaise")]
-    [TestCase(NavSyncStatusKind.Changed, "changed", "willRaise")]
-    [TestCase(NavSyncStatusKind.Processing, "processing", "inRun")]
-    [TestCase(NavSyncStatusKind.UpToDate, "upToDate", "upToDate")]
-    public void FromOverview_StatusKind_WritesCamelCaseStrings(NavSyncStatusKind kind, string status, string group)
+    [TestCase(NavSyncStatusKind.New, "new")]
+    [TestCase(NavSyncStatusKind.Changed, "changed")]
+    [TestCase(NavSyncStatusKind.Processing, "processing")]
+    [TestCase(NavSyncStatusKind.UpToDate, "upToDate")]
+    public void FromOverview_StatusKind_WritesCamelCaseString(NavSyncStatusKind kind, string status)
     {
         // Act
         var fund = NavSyncOverviewDto.FromOverview(Overview(Fund("LU0240877869", kind, Nov27))).Funds.Single();
 
         // Assert
-        Assert.Multiple(() =>
+        Assert.That(fund.Status, Is.EqualTo(status));
+    }
+
+    [Test]
+    public void FromOverview_Overview_ListsTheEightStepsInOrder()
+    {
+        // Act
+        var steps = NavSyncOverviewDto.FromOverview(Overview()).Steps;
+
+        // Assert
+        Assert.That(steps.Select(s => s.Number), Is.EqualTo(Enumerable.Range(1, 8)));
+        Assert.That(steps.Select(s => s.Name), Is.EqualTo(new[]
         {
-            Assert.That(fund.Status, Is.EqualTo(status));
-            Assert.That(fund.Group, Is.EqualTo(group));
-        });
+            "Data loader", "Metrics calculator", "Macro analyst", "Signal scorer",
+            "Macro aligner", "Catalyst tagger", "Thesis validator", "Recommender",
+        }));
     }
 
     [Test]
@@ -130,10 +141,14 @@ public sealed class NavSyncOverviewDtoTests
 
         // Assert
         const string expected =
-            "{\"readAt\":\"2026-12-03T08:04:00+00:00\",\"companyFilter\":\"Schroder\"," +
-            "\"counts\":{\"total\":1,\"willRaise\":1,\"inRun\":0,\"upToDate\":0}," +
+            "{\"readAt\":\"2026-12-03T08:04:00+00:00\",\"company\":\"Schroder\"," +
+            "\"counts\":{\"total\":1,\"waiting\":1,\"analysing\":0,\"upToDate\":0}," +
+            "\"steps\":[{\"number\":1,\"name\":\"Data loader\"},{\"number\":2,\"name\":\"Metrics calculator\"}," +
+            "{\"number\":3,\"name\":\"Macro analyst\"},{\"number\":4,\"name\":\"Signal scorer\"}," +
+            "{\"number\":5,\"name\":\"Macro aligner\"},{\"number\":6,\"name\":\"Catalyst tagger\"}," +
+            "{\"number\":7,\"name\":\"Thesis validator\"},{\"number\":8,\"name\":\"Recommender\"}]," +
             "\"funds\":[{\"isin\":\"LU0240877869\",\"name\":\"Fund LU0240877869\",\"companyName\":\"Schroder\"," +
-            "\"latestNavDate\":\"2026-11-27\",\"lastProcessedNavDate\":null,\"status\":\"new\",\"group\":\"willRaise\"}]}";
+            "\"latestNavDate\":\"2026-11-27\",\"lastAnalysedNavDate\":null,\"status\":\"new\",\"steps\":null}]}";
         Assert.That(json, Is.EqualTo(expected));
     }
 }

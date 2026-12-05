@@ -174,10 +174,10 @@ public sealed class CompositionTests
         var dto = (NavSyncOverviewDto)((OkObjectResult)result).Value!;
         Assert.Multiple(() =>
         {
-            Assert.That(dto.CompanyFilter, Is.EqualTo("Schroder"));
+            Assert.That(dto.Company, Is.EqualTo("Schroder"));
             Assert.That(dto.Funds, Is.Not.Empty);
             Assert.That(dto.Funds.Select(f => f.Status), Is.All.EqualTo("new"));
-            Assert.That(dto.Counts.WillRaise, Is.EqualTo(dto.Counts.Total));
+            Assert.That(dto.Counts.Waiting, Is.EqualTo(dto.Counts.Total));
         });
     }
 }

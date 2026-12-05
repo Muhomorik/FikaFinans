@@ -7,10 +7,9 @@ export interface PingResponse {
 /*
  * NAV Sync: `GET /api/nav-sync`.
  *
- * This is the shape proposed by the "NAV Sync View" design (Web tab, "The API"). The C# side is NOT reshaped
- * yet: today `NavSyncOverviewDto` (FikaFinans.FunctionApp/Dtos/Application/NavSyncOverviewDto.cs) still speaks
- * WPF (`willRaise`, `inRun`, `lastProcessedNavDate`, `companyFilter`) and has no step states. The DTO must be
- * changed to match these types before the page is pointed at the real endpoint.
+ * Mirrors C# `NavSyncOverviewDto` (FikaFinans.FunctionApp/Dtos/Application/NavSyncOverviewDto.cs), the shape of
+ * the "NAV Sync View" design (Web tab, "The API"). The backend sends `steps: null` for every fund for now: real
+ * per-fund step states are not read from the pipeline yet.
  */
 
 /**
