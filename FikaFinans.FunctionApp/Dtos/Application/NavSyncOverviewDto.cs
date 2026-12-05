@@ -48,7 +48,6 @@ public sealed record NavSyncOverviewDto(
             overview.Funds.Select(FromFund).ToList());
     }
 
-    // Per-fund step states are not read yet, so Steps is null (the page shows "never run").
     private static NavSyncFundDto FromFund(NavSyncOverviewFund fund) =>
         new(fund.Isin.Value,
             fund.Name,
@@ -56,7 +55,7 @@ public sealed record NavSyncOverviewDto(
             DateOf(fund.LatestNavDate),
             fund.LastProcessedNavDate is { } processed ? DateOf(processed) : null,
             CamelCase(fund.Kind),
-            Steps: null);
+            fund.Steps?.Select(CamelCase).ToList());
 
     // NAV dates are trading days — the time part carries nothing, so the wire gets "yyyy-MM-dd".
     private static DateOnly DateOf(DateTimeOffset value) => DateOnly.FromDateTime(value.DateTime);

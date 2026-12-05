@@ -13,11 +13,12 @@ public sealed record NavSyncOverviewFund(
     DateTimeOffset LatestNavDate,
     DateTimeOffset? LastProcessedNavDate,
     NavSyncStatusKind Kind,
-    NavSyncFundGroup Group)
+    NavSyncFundGroup Group,
+    IReadOnlyList<NavSyncStepState>? Steps = null)
 {
     /// <summary>The fund for a detector row, grouped by its kind.</summary>
     public static NavSyncOverviewFund From(NavSyncStatusRow row) =>
-        new(row.Isin, row.Name, row.CompanyName, row.LatestNavDate, row.LastProcessedNavDate, row.Kind, GroupOf(row.Kind));
+        new(row.Isin, row.Name, row.CompanyName, row.LatestNavDate, row.LastProcessedNavDate, row.Kind, GroupOf(row.Kind), row.Steps);
 
     /// <summary>New and Changed will raise, Processing is in a run, Up to date is done.</summary>
     public static NavSyncFundGroup GroupOf(NavSyncStatusKind kind) => kind switch

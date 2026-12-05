@@ -71,6 +71,20 @@ public sealed class NavSyncOverviewDtoTests
     }
 
     [Test]
+    public void FromOverview_FundWithStepStates_WritesCamelCaseStrings()
+    {
+        // Arrange
+        NavSyncStepState[] states = [.. Enumerable.Repeat(NavSyncStepState.Done, 5), NavSyncStepState.Running, NavSyncStepState.Pending, NavSyncStepState.Failed];
+        var row = new NavSyncStatusRow(new Isin("LU0240877869"), "Fund", "Schroder", Nov27, Nov20, NavSyncStatusKind.Processing, states);
+
+        // Act
+        var fund = NavSyncOverviewDto.FromOverview(Overview(NavSyncOverviewFund.From(row))).Funds.Single();
+
+        // Assert
+        Assert.That(fund.Steps, Is.EqualTo(new[] { "done", "done", "done", "done", "done", "running", "pending", "failed" }));
+    }
+
+    [Test]
     public void FromOverview_NeverProcessed_LastProcessedIsNull()
     {
         // Act

@@ -15,6 +15,9 @@ namespace FikaFinans.Application.Pipeline.Signals;
 /// is emitted for <em>every</em> candidate so the grid shows the full picture.
 /// <see cref="LastProcessedNavDate"/> is null when the fund has no progress row
 /// or has never completed (the first-run case → <see cref="NavSyncStatusKind.New"/>).
+/// <para>
+/// <see cref="Steps"/> is the fund's per-fund step states (1–8) from its progress row, or null when it has no step output.
+/// </para>
 /// </remarks>
 [DebuggerDisplay("{Isin.Value,nq} {Kind} (YR {LatestNavDate.Date,nq:yyyy-MM-dd})")]
 public sealed record NavSyncStatusRow(
@@ -23,4 +26,5 @@ public sealed record NavSyncStatusRow(
     string CompanyName,
     DateTimeOffset LatestNavDate,
     DateTimeOffset? LastProcessedNavDate,
-    NavSyncStatusKind Kind);
+    NavSyncStatusKind Kind,
+    IReadOnlyList<NavSyncStepState>? Steps = null);

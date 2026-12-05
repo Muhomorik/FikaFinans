@@ -265,6 +265,35 @@ public sealed class NavChangeDetectorTests
     }
 
     [Test]
+    public async Task DescribeAsync_ProcessingRowWithOutput_CarriesStepStates()
+    {
+        SetupProvider(new FundNavInfo("LU0001", June5, "TestCo"));
+        SetupProgress(new IsinProgressEntity
+        {
+            PartitionKey = Partition, RowKey = "LU0001", Isin = "LU0001",
+            State = IsinProgressState.Processing, LatestProcessedNavDate = June1,
+            Step01Json = "{}", Step02Json = "{}",
+        });
+
+        var rows = await CreateSut().DescribeAsync();
+
+        Assert.That(rows[0].Steps!.Take(3), Is.EqualTo(new[]
+        {
+            NavSyncStepState.Done, NavSyncStepState.Done, NavSyncStepState.Running,
+        }));
+    }
+
+    [Test]
+    public async Task DescribeAsync_NoProgressRow_HasNoStepStates()
+    {
+        SetupProvider(new FundNavInfo("LU0001", June5, "TestCo"));
+
+        var rows = await CreateSut().DescribeAsync();
+
+        Assert.That(rows[0].Steps, Is.Null);
+    }
+
+    [Test]
     public async Task DescribeAsync_OneFundWithoutProgressRow_ClassifiesNew()
     {
         SetupProvider(new FundNavInfo("LU0001", June5, "TestCo"));

@@ -8,8 +8,8 @@ export interface PingResponse {
  * NAV Sync: `GET /api/nav-sync`.
  *
  * Mirrors C# `NavSyncOverviewDto` (FikaFinans.FunctionApp/Dtos/Application/NavSyncOverviewDto.cs), the shape of
- * the "NAV Sync View" design (Web tab, "The API"). The backend sends `steps: null` for every fund for now: real
- * per-fund step states are not read from the pipeline yet.
+ * the "NAV Sync View" design (Web tab, "The API"). Per-fund `steps` come from the fund's progress row
+ * (`NavSyncStepProgress` in FikaFinans.Application): a step is done once it or a later step has stored output.
  */
 
 /**

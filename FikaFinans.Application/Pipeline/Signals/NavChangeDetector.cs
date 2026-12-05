@@ -117,7 +117,7 @@ public sealed class NavChangeDetector : INavChangeDetector
             : info.NavDate > committed ? NavSyncStatusKind.Changed
             : NavSyncStatusKind.UpToDate;
 
-        return new NavSyncStatusRow(info.Isin, info.Name, info.CompanyName, info.NavDate, anchor, kind);
+        return new NavSyncStatusRow(info.Isin, info.Name, info.CompanyName, info.NavDate, anchor, kind, NavSyncStepProgress.From(row));
     }
 
     /// <summary>
