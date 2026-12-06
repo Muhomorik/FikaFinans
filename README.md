@@ -27,11 +27,13 @@ YieldRacoon tells *what each fund is doing*. FikaFinans joins the two and decide
 
 ## 🎬 Screenshots
 
-| Bank view | Fund detail |
+| Bank view | Step 10 — PortfolioConstructor |
 | --- | --- |
-| ![Bank view](Docs/SCREENSHOT_BANK.png) | ![Fund detail window](Docs/SCREENSHOT_FundDetailWindow.png) |
+| ![Bank view](Docs/SCREENSHOT_BANK.png) | ![Step 10 PortfolioConstructor](Docs/SCREENSHOT_STEP_10.png) |
 | **Step 8 — Recommender** | **Step 9 — UniverseEnricher** |
 | ![Step 8 Recommender](Docs/SCREENSHOT_STEP_8.png) | ![Step 9 UniverseEnricher](Docs/SCREENSHOT_STEP_9.png) |
+| **Fund detail** | **NAV Sync** |
+| ![Fund detail window](Docs/SCREENSHOT_FundDetailWindow.png) | ![NAV Sync](Docs/SCREENSHOT_NAV_SYNC.png) |
 
 ## 📋 Overview
 
