@@ -6,6 +6,7 @@ using System.Windows.Input;
 using Autofac;
 using DevExpress.Mvvm;
 using FikaFinans.Application.Pipeline;
+using FikaFinans.Application.YieldRaccoon;
 using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Pipeline;
 using FikaFinans.Infrastructure.Pipeline;
@@ -38,6 +39,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     private PipelineRunId? _runId;
     private string _runStatusText = "Idle";
     private string _statusBarText = "Ready";
+    private string _yieldRaccoonStatusText = string.Empty;
+    private string _yieldRaccoonStatusToolTip = string.Empty;
     private bool _isRunning;
     private int _selectedTabIndex;
     private CancellationTokenSource _runCts = new();
@@ -200,11 +203,32 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     public ICommand OpenSettingsCommand { get; }
 
     /// <summary>Runtime constructor (DI).</summary>
-    public MainWindowViewModel(ILogger logger, IScheduler uiScheduler, ILifetimeScope scope) : this()
+    public MainWindowViewModel(ILogger logger, IScheduler uiScheduler, ILifetimeScope scope, IYieldRaccoonSignIn signIn) : this()
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _uiScheduler = uiScheduler ?? throw new ArgumentNullException(nameof(uiScheduler));
         _scope = scope ?? throw new ArgumentNullException(nameof(scope));
+        ArgumentNullException.ThrowIfNull(signIn);
+
+        _disposables.Add(signIn.State.ObserveOn(uiScheduler).Subscribe(state =>
+        {
+            YieldRaccoonStatusText = YieldRaccoonSignInDisplay.ForStatusBar(state);
+            YieldRaccoonStatusToolTip = YieldRaccoonSignInDisplay.ForSettings(state);
+        }));
+    }
+
+    /// <summary>The YieldRaccoon backend sign-in, short, for the status bar.</summary>
+    public string YieldRaccoonStatusText
+    {
+        get => _yieldRaccoonStatusText;
+        private set => SetProperty(ref _yieldRaccoonStatusText, value, nameof(YieldRaccoonStatusText));
+    }
+
+    /// <summary>The same in full (e.g. why sign-in failed), for the status bar's tooltip.</summary>
+    public string YieldRaccoonStatusToolTip
+    {
+        get => _yieldRaccoonStatusToolTip;
+        private set => SetProperty(ref _yieldRaccoonStatusToolTip, value, nameof(YieldRaccoonStatusToolTip));
     }
 
     /// <summary>Designer constructor — required for d:DataContext IsDesignTimeCreatable=True.</summary>
@@ -228,6 +252,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         SetRunId(new PipelineRunId("20260504-0000"));
         RunStatusText = "Idle";
         StatusBarText = "Ready · DB InMemory";
+        YieldRaccoonStatusText = "YieldRaccoon: signed in as user@example.com";
     }
 
     protected override void OnInitializeInRuntime()

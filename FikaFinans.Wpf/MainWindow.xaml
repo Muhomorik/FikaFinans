@@ -142,8 +142,18 @@
                 BorderBrush="{StaticResource MahApps.Brushes.Gray7}"
                 BorderThickness="0,1,0,0"
                 Padding="16,4">
-            <TextBlock Text="{Binding StatusBarText}"
-                       Style="{StaticResource ff.SmallStyle}"/>
+            <DockPanel LastChildFill="True">
+                <!-- YieldRaccoon backend sign-in: short here, full reason in the tooltip. -->
+                <TextBlock DockPanel.Dock="Right"
+                           Text="{Binding YieldRaccoonStatusText}"
+                           ToolTip="{Binding YieldRaccoonStatusToolTip}"
+                           Style="{StaticResource ff.SmallStyle}"
+                           Foreground="{StaticResource ff.MutedTextBrush}"
+                           Margin="16,0,0,0"/>
+                <TextBlock Text="{Binding StatusBarText}"
+                           Style="{StaticResource ff.SmallStyle}"
+                           TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
         </Border>
 
         <!-- ── 11-tab pipeline strip ───────────────────────────────── -->
