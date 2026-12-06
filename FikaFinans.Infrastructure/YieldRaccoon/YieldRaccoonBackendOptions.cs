@@ -12,4 +12,10 @@ public sealed record YieldRaccoonBackendOptions
 {
     /// <summary>The backend's base URL. Empty → not configured.</summary>
     public string BaseUrl { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The Entra scope to request a token for, e.g. <c>api://&lt;api-client-id&gt;/.default</c>.
+    /// Empty → the API client ID is not set.
+    /// </summary>
+    public string Scope { get; init; } = string.Empty;
 }

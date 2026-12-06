@@ -80,4 +80,48 @@ public sealed class YieldRaccoonSourceConfigTests
         // Assert
         Assert.That(sqlite.Name, Is.Not.EqualTo(backend.Name));
     }
+
+    private const string ApiClientId = "00000000-0000-0000-0000-000000000002";
+
+    private static YieldRaccoonSettings BackendSettings(string apiClientId) => new()
+    {
+        Backend = new YieldRaccoonBackendSettings { BaseUrl = BaseUrl, ApiClientId = apiClientId },
+    };
+
+    [TestCase(YieldRaccoonBackendCaller.User, "api://" + ApiClientId + "/Funds.Read.Delegated")]
+    [TestCase(YieldRaccoonBackendCaller.App, "api://" + ApiClientId + "/.default")]
+    public void BackendOptions_ApiClientIdSet_BuildsScopeForTheCaller(YieldRaccoonBackendCaller caller, string expected)
+    {
+        // Act
+        var options = YieldRaccoonSourceConfig.BackendOptions(BackendSettings(ApiClientId), caller);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(options.BaseUrl, Is.EqualTo(BaseUrl));
+            Assert.That(options.Scope, Is.EqualTo(expected));
+        });
+    }
+
+    [TestCase(YieldRaccoonBackendCaller.User, "")]
+    [TestCase(YieldRaccoonBackendCaller.App, "   ")]
+    public void BackendOptions_NoApiClientId_ScopeIsEmpty(YieldRaccoonBackendCaller caller, string apiClientId)
+    {
+        // Act
+        var options = YieldRaccoonSourceConfig.BackendOptions(BackendSettings(apiClientId), caller);
+
+        // Assert
+        Assert.That(options.Scope, Is.Empty);
+    }
+
+    [Test]
+    public void BackendOptions_ApiClientIdWithSpaces_IsTrimmed()
+    {
+        // Act
+        var options = YieldRaccoonSourceConfig.BackendOptions(
+            BackendSettings($"  {ApiClientId} "), YieldRaccoonBackendCaller.App);
+
+        // Assert
+        Assert.That(options.Scope, Is.EqualTo($"api://{ApiClientId}/.default"));
+    }
 }

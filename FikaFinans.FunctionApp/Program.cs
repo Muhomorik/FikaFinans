@@ -57,6 +57,9 @@ public partial class Program
     /// <summary>Pipeline signals travel over Azure Queue Storage.</summary>
     public const MessageBus Bus = MessageBus.QueueStorage;
 
+    /// <summary>The YieldRaccoon backend is called as the app itself (managed identity), no user.</summary>
+    public const YieldRaccoonBackendCaller BackendCaller = YieldRaccoonBackendCaller.App;
+
     /// <summary>
     /// Autofac registrations on top of the host's services. Called by the host at startup
     /// and by the composition tests, so both see the same wiring.
@@ -64,6 +67,6 @@ public partial class Program
     public static void RegisterServices(ContainerBuilder builder, IConfiguration configuration)
     {
         builder.RegisterModule(new FunctionAppModule(configuration));
-        builder.RegisterModule(new NavSyncModule(Storage, YieldRaccoon, Bus));
+        builder.RegisterModule(new NavSyncModule(Storage, YieldRaccoon, Bus, BackendCaller));
     }
 }

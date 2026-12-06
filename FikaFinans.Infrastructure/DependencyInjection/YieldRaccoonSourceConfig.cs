@@ -18,11 +18,32 @@ public static class YieldRaccoonSourceConfig
         return new YieldRaccoonDbOptions { YieldRaccoonDbPath = settings.Sqlite.YieldRaccoonDbPath };
     }
 
-    /// <summary>The options for <see cref="YieldRaccoonSource.Backend"/>.</summary>
-    public static YieldRaccoonBackendOptions BackendOptions(YieldRaccoonSettings settings)
+    /// <summary>
+    /// The options for <see cref="YieldRaccoonSource.Backend"/>. The token scope depends on
+    /// <paramref name="caller"/>: a user gets the delegated scope, the app the <c>.default</c> one.
+    /// </summary>
+    public static YieldRaccoonBackendOptions BackendOptions(YieldRaccoonSettings settings, YieldRaccoonBackendCaller caller)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return new YieldRaccoonBackendOptions { BaseUrl = settings.Backend.BaseUrl };
+        return new YieldRaccoonBackendOptions
+        {
+            BaseUrl = settings.Backend.BaseUrl,
+            Scope = Scope(settings.Backend.ApiClientId, caller),
+        };
+    }
+
+    private static string Scope(string? apiClientId, YieldRaccoonBackendCaller caller)
+    {
+        if (string.IsNullOrWhiteSpace(apiClientId))
+            return string.Empty;
+
+        var permission = caller switch
+        {
+            YieldRaccoonBackendCaller.User => "Funds.Read.Delegated",
+            YieldRaccoonBackendCaller.App => ".default",
+            _ => throw new ArgumentOutOfRangeException(nameof(caller), caller, "Unknown YieldRaccoon backend caller"),
+        };
+        return $"api://{apiClientId.Trim()}/{permission}";
     }
 
     /// <summary>

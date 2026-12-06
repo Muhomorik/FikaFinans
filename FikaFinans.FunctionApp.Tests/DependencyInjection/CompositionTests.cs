@@ -151,16 +151,18 @@ public sealed class CompositionTests
         Rebuild(new Dictionary<string, string?>
         {
             ["YieldRaccoon:Backend:BaseUrl"] = "https://yr.example",
+            ["YieldRaccoon:Backend:ApiClientId"] = "00000000-0000-0000-0000-000000000002",
         });
 
         // Act
         var options = _provider.GetRequiredService<YieldRaccoonBackendOptions>();
         var source = _provider.GetRequiredService<NavSourceInfo>();
 
-        // Assert
+        // Assert — the Function App calls as itself (managed identity): app-only .default scope.
         Assert.Multiple(() =>
         {
             Assert.That(options.BaseUrl, Is.EqualTo("https://yr.example"));
+            Assert.That(options.Scope, Is.EqualTo("api://00000000-0000-0000-0000-000000000002/.default"));
             Assert.That(source.IsConfigured, Is.True);
         });
     }

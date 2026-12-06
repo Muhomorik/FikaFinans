@@ -23,7 +23,11 @@ namespace FikaFinans.Infrastructure.DependencyInjection;
 /// with <see cref="PipelineStore.AzureDataTables"/> the <see cref="AzureTablesOptions"/>.
 /// Only the chosen keys are ever resolved, so the other backends' dependencies may be missing.
 /// </remarks>
-public sealed class NavSyncModule(PipelineStore storage, YieldRaccoonSource yieldRaccoon, MessageBus messageBus)
+public sealed class NavSyncModule(
+    PipelineStore storage,
+    YieldRaccoonSource yieldRaccoon,
+    MessageBus messageBus,
+    YieldRaccoonBackendCaller backendCaller)
     : Autofac.Module
 {
     protected override void Load(ContainerBuilder builder)
@@ -40,7 +44,7 @@ public sealed class NavSyncModule(PipelineStore storage, YieldRaccoonSource yiel
         builder.Register(ctx => YieldRaccoonSourceConfig.DbOptions(ctx.Resolve<YieldRaccoonSettings>()))
             .As<YieldRaccoonDbOptions>()
             .SingleInstance();
-        builder.Register(ctx => YieldRaccoonSourceConfig.BackendOptions(ctx.Resolve<YieldRaccoonSettings>()))
+        builder.Register(ctx => YieldRaccoonSourceConfig.BackendOptions(ctx.Resolve<YieldRaccoonSettings>(), backendCaller))
             .As<YieldRaccoonBackendOptions>()
             .SingleInstance();
         builder.Register(ctx => YieldRaccoonSourceConfig.Describe(yieldRaccoon, ctx.Resolve<YieldRaccoonSettings>()))

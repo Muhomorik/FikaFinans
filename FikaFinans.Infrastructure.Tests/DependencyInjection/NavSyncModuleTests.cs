@@ -30,19 +30,25 @@ public sealed class NavSyncModuleTests
     public void TearDown() => _container?.Dispose();
 
     /// <summary>Host prerequisites the module expects, then the module itself.</summary>
-    private IContainer Build(PipelineStore storage, YieldRaccoonSource yieldRaccoon, MessageBus bus)
+    private const string ApiClientId = "00000000-0000-0000-0000-000000000002";
+
+    private IContainer Build(
+        PipelineStore storage,
+        YieldRaccoonSource yieldRaccoon,
+        MessageBus bus,
+        YieldRaccoonBackendCaller backendCaller = YieldRaccoonBackendCaller.App)
     {
         var builder = new ContainerBuilder();
         builder.RegisterInstance(new NavSyncOptions { CompanyFilter = "Schroder" });
         builder.RegisterInstance(new YieldRaccoonSettings
         {
             Sqlite = new YieldRaccoonDbSettings { YieldRaccoonDbPath = DbPath },
-            Backend = new YieldRaccoonBackendSettings { BaseUrl = BaseUrl },
+            Backend = new YieldRaccoonBackendSettings { BaseUrl = BaseUrl, ApiClientId = ApiClientId },
         });
         builder.RegisterInstance(TimeProvider.System);
         builder.RegisterInstance(new Mock<IDbContextFactory<BankDbContext>>().Object);
         builder.RegisterInstance(new AzureTablesOptions { ServiceUri = new Uri("https://storage.example.table.core.windows.net") });
-        builder.RegisterModule(new NavSyncModule(storage, yieldRaccoon, bus));
+        builder.RegisterModule(new NavSyncModule(storage, yieldRaccoon, bus, backendCaller));
         _container = builder.Build();
         return _container;
     }
@@ -144,6 +150,20 @@ public sealed class NavSyncModuleTests
 
         // Assert
         Assert.That(options.BaseUrl, Is.EqualTo(BaseUrl));
+    }
+
+    [TestCase(YieldRaccoonBackendCaller.User, "/Funds.Read.Delegated")]
+    [TestCase(YieldRaccoonBackendCaller.App, "/.default")]
+    public void Load_BackendCaller_BuildsThatCallersScope(YieldRaccoonBackendCaller caller, string scopeSuffix)
+    {
+        // Arrange
+        var container = Build(PipelineStore.Sqlite, YieldRaccoonSource.Backend, MessageBus.Rx, caller);
+
+        // Act
+        var options = container.Resolve<YieldRaccoonBackendOptions>();
+
+        // Assert
+        Assert.That(options.Scope, Is.EqualTo($"api://{ApiClientId}{scopeSuffix}"));
     }
 
     [TestCase(YieldRaccoonSource.Sqlite, DbPath)]
