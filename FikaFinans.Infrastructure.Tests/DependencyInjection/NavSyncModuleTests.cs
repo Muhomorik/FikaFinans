@@ -1,4 +1,6 @@
 using Autofac;
+using Azure.Core;
+using Azure.Identity;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Settings;
 using FikaFinans.Application.Storage.Bank;
@@ -32,6 +34,8 @@ public sealed class NavSyncModuleTests
     /// <summary>Host prerequisites the module expects, then the module itself.</summary>
     private const string ApiClientId = "00000000-0000-0000-0000-000000000002";
 
+    private readonly Mock<TokenCredential> _credential = new();
+
     private IContainer Build(
         PipelineStore storage,
         YieldRaccoonSource yieldRaccoon,
@@ -45,6 +49,7 @@ public sealed class NavSyncModuleTests
             Sqlite = new YieldRaccoonDbSettings { YieldRaccoonDbPath = DbPath },
             Backend = new YieldRaccoonBackendSettings { BaseUrl = BaseUrl, ApiClientId = ApiClientId },
         });
+        builder.RegisterInstance(new YieldRaccoonBackendCredential(_credential.Object));
         builder.RegisterInstance(TimeProvider.System);
         builder.RegisterInstance(new Mock<IDbContextFactory<BankDbContext>>().Object);
         builder.RegisterInstance(new AzureTablesOptions { ServiceUri = new Uri("https://storage.example.table.core.windows.net") });
@@ -150,6 +155,31 @@ public sealed class NavSyncModuleTests
 
         // Assert
         Assert.That(options.BaseUrl, Is.EqualTo(BaseUrl));
+    }
+
+    [Test]
+    public async Task Load_BackendSource_ProviderSendsTokenFromHostCredential()
+    {
+        // Arrange — the host's credential stops the call before any network IO, so seeing its
+        // exception proves the provider's HttpClient asks it for a token for our scope.
+        var stop = new CredentialUnavailableException("stop before the network");
+        _credential
+            .Setup(x => x.GetTokenAsync(It.IsAny<TokenRequestContext>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(stop);
+        var container = Build(PipelineStore.AzureDataTables, YieldRaccoonSource.Backend, MessageBus.QueueStorage);
+        var provider = container.Resolve<ILatestNavProvider>();
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<CredentialUnavailableException>(() => provider.GetLatestNavDatesAsync());
+        Assert.Multiple(() =>
+        {
+            Assert.That(ex, Is.SameAs(stop));
+            _credential.Verify(
+                x => x.GetTokenAsync(
+                    It.Is<TokenRequestContext>(c => c.Scopes.SequenceEqual(new[] { $"api://{ApiClientId}/.default" })),
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+        });
     }
 
     [TestCase(YieldRaccoonBackendCaller.User, "/Funds.Read.Delegated")]

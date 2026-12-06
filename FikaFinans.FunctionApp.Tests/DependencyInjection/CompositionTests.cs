@@ -1,6 +1,8 @@
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
 
+using Azure.Identity;
+
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.FunctionApp.Api;
@@ -80,6 +82,16 @@ public sealed class CompositionTests
             Assert.That(_provider.GetRequiredService<IIsinProgressRepository>(), Is.InstanceOf<AzureDataTablesIsinProgressRepository>());
             Assert.That(_provider.GetRequiredService<INavSignalPublisher>(), Is.InstanceOf<QueueStorageNavSignalPublisher>());
         });
+    }
+
+    [Test]
+    public void RegisterServices_YieldRaccoonBackend_SignsInWithDefaultAzureCredential()
+    {
+        // Act — managed identity in Azure, `az login` locally; constructing it calls nothing.
+        var credential = _provider.GetRequiredService<YieldRaccoonBackendCredential>();
+
+        // Assert
+        Assert.That(credential.Credential, Is.InstanceOf<DefaultAzureCredential>());
     }
 
     [Test]

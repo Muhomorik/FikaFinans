@@ -1,8 +1,11 @@
 using Autofac;
 
+using Azure.Identity;
+
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Settings;
 using FikaFinans.Infrastructure.Storage.AzureDataTables;
+using FikaFinans.Infrastructure.YieldRaccoon;
 
 using Microsoft.Extensions.Configuration;
 
@@ -42,6 +45,12 @@ public sealed class FunctionAppModule(IConfiguration configuration) : Autofac.Mo
         // Missing section or keys → empty sections → the source reports "not configured".
         builder.Register(_ => configuration.GetSection(YieldRaccoonSection).Get<YieldRaccoonSettings>() ?? new YieldRaccoonSettings())
             .As<YieldRaccoonSettings>()
+            .SingleInstance();
+
+        // The YieldRaccoon backend is called as this app: managed identity in Azure (it needs the
+        // Funds.Read app role), `az login` locally. Keyless — no secret anywhere.
+        builder.Register(_ => new YieldRaccoonBackendCredential(new DefaultAzureCredential()))
+            .AsSelf()
             .SingleInstance();
     }
 

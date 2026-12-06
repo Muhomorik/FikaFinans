@@ -20,7 +20,8 @@ namespace FikaFinans.Infrastructure.DependencyInjection;
 /// The host registers <see cref="NavSyncOptions"/> (the company filter),
 /// <see cref="YieldRaccoonSettings"/> (one section per source) and <see cref="TimeProvider"/>; with
 /// <see cref="PipelineStore.Sqlite"/> it also registers the bank <c>IDbContextFactory</c>, and
-/// with <see cref="PipelineStore.AzureDataTables"/> the <see cref="AzureTablesOptions"/>.
+/// with <see cref="PipelineStore.AzureDataTables"/> the <see cref="AzureTablesOptions"/>; with
+/// <see cref="YieldRaccoonSource.Backend"/> the <see cref="YieldRaccoonBackendCredential"/>.
 /// Only the chosen keys are ever resolved, so the other backends' dependencies may be missing.
 /// </remarks>
 public sealed class NavSyncModule(
@@ -57,10 +58,7 @@ public sealed class NavSyncModule(
             .Keyed<ILatestNavProvider>(YieldRaccoonSource.Sqlite)
             .SingleInstance();
 
-        builder.Register(ctx => new YieldRaccoonBackendNavProvider(
-                LogManager.GetLogger(nameof(YieldRaccoonBackendNavProvider)),
-                ctx.Resolve<YieldRaccoonBackendOptions>(),
-                new HttpClient()))
+        builder.Register(BuildBackendNavProvider)
             .Keyed<ILatestNavProvider>(YieldRaccoonSource.Backend)
             .SingleInstance();
 
@@ -80,6 +78,21 @@ public sealed class NavSyncModule(
             .SingleInstance();
 
         builder.RegisterSelected<IIsinProgressRepository, PipelineStore>(storage);
+    }
+
+    // One HttpClient for the provider's lifetime (it's a singleton). The token handler sits in
+    // front of the network and asks the host's credential for a token on every request.
+    private static YieldRaccoonBackendNavProvider BuildBackendNavProvider(IComponentContext ctx)
+    {
+        var options = ctx.Resolve<YieldRaccoonBackendOptions>();
+        var tokens = new BearerTokenHandler(ctx.Resolve<YieldRaccoonBackendCredential>().Credential, options)
+        {
+            InnerHandler = new HttpClientHandler(),
+        };
+        return new YieldRaccoonBackendNavProvider(
+            LogManager.GetLogger(nameof(YieldRaccoonBackendNavProvider)),
+            options,
+            new HttpClient(tokens));
     }
 
     // Keyless: managed identity in Azure, `az login` locally — no key or connection string anywhere.
