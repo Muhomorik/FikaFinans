@@ -7,7 +7,8 @@ export function SectionHeader({
   icon,
 }: {
   title: string;
-  subtitle: string;
+  /** Optional. Leave it out when the title says enough. */
+  subtitle?: string;
   /** A 24px lucide icon, e.g. `<Layers className="h-6 w-6" aria-hidden />`. */
   icon: ReactNode;
 }) {
@@ -21,9 +22,11 @@ export function SectionHeader({
           <h2 className="font-serif text-4xl font-bold uppercase leading-none tracking-tight">
             {title}
           </h2>
-          <p className="mt-2 text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            {subtitle}
-          </p>
+          {subtitle && (
+            <p className="mt-2 text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              {subtitle}
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -38,7 +38,9 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-The page pings the backend on load. With the Function App stopped it shows **Backend offline**, which is expected.
+For now the overview page is an implementation-status table: backend status on top, then each feature's backend,
+frontend and event-wiring state. Update the statuses and the date in
+[lib/implementation-status.ts](lib/implementation-status.ts). The page pings the backend on load. With the Function App stopped it shows **Backend offline**, which is expected.
 
 ### Connecting to the local Function App
 
@@ -74,6 +76,7 @@ frontend/
 ├── components/
 │   ├── ui/                   # shadcn primitives (button, badge, card, separator, skeleton)
 │   ├── backend-status.tsx    # Ping panel
+│   ├── implementation-status.tsx  # Overview status table
 │   ├── section-header.tsx    # Editorial section opener
 │   ├── site-header.tsx       # Sticky top bar with logo lockup
 │   ├── site-footer.tsx
@@ -81,6 +84,7 @@ frontend/
 │   └── theme-toggle.tsx
 ├── lib/
 │   ├── api.ts                # Backend client (ping only for now)
+│   ├── implementation-status.ts   # Hand-kept statuses for the overview page
 │   ├── types.ts              # Mirrors of backend DTOs
 │   └── utils.ts              # cn() helper
 ├── __tests__/                # Vitest tests, mirroring the source folders

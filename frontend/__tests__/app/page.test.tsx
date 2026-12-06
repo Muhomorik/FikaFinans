@@ -12,10 +12,10 @@ describe("HomePage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders the app title", () => {
+  it("renders the page title", () => {
     render(<HomePage />);
 
-    expect(screen.getByRole("heading", { level: 1, name: "FikaFinans" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Implementation status" })).toBeInTheDocument();
   });
 
   it("warns about the free tier", () => {
@@ -28,5 +28,13 @@ describe("HomePage", () => {
     render(<HomePage />);
 
     expect(screen.getByRole("region", { name: "Backend status" })).toBeInTheDocument();
+  });
+
+  it("renders the implementation table after the backend status", () => {
+    render(<HomePage />);
+
+    const backend = screen.getByRole("region", { name: "Backend status" });
+    const implementation = screen.getByRole("region", { name: "Implementation status" });
+    expect(backend.compareDocumentPosition(implementation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

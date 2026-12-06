@@ -17,7 +17,7 @@ This file explains the rules behind them. Read it before adding UI.
    (`bg-primary/5` to `/15`). Never use it for large solid areas.
 3. **Colour means market state.** Green, red and amber appear only as `risk-on` / `risk-off` / `mixed` and
    `signal-strong` / `signal-moderate` / `signal-weak`. Never use them for decoration, and always pair them with
-   an icon and a word.
+   an icon and a word. The one exception is implementation status, which has its own `status-*` tokens.
 4. **Borders, not shadows.** Show depth with a 1px ring (`ring-1 ring-foreground/10`) or a hairline
    (`border-border/60`). There are no shadow tokens.
 5. **Quiet motion.** Content fades up once, staggered 50ms per item. Nothing loops except loading indicators.
@@ -37,6 +37,7 @@ with the class strategy.
 | Lines | `border`, `input` | `border` for decorative hairlines. `input` for anything a user must see to find a control (input outlines, empty indicator dots) |
 | Error | `destructive` | Errors and irreversible actions, as a 10% tint with destructive text, never a solid red block |
 | Market | `risk-on`, `risk-off`, `mixed`, `signal-*` | Market state only (principle 3) |
+| Status | `status-done` (green), `status-progress` (blue) | Implementation status only. "Not started" is an outlined `input` chip, "N/A" plain muted text |
 | Charts | `chart-1` … `chart-5` | Series in charts: primary, green, amber, violet, red |
 
 Recipes:
@@ -135,7 +136,8 @@ Page shell (see [app/page.tsx](app/page.tsx)):
 | Card | [components/ui/card.tsx](components/ui/card.tsx) | Editorial title: `flex items-center gap-2.5 font-serif text-2xl font-bold tracking-tight` with a 20px primary icon. Empty state: `border-dashed` |
 | Separator | [components/ui/separator.tsx](components/ui/separator.tsx) | 1px `bg-border` rule |
 | Skeleton | [components/ui/skeleton.tsx](components/ui/skeleton.tsx) | Mirror the final layout exactly, wrapped in `aria-hidden="true"` |
-| SectionHeader | [components/section-header.tsx](components/section-header.tsx) | Once per major section |
+| SectionHeader | [components/section-header.tsx](components/section-header.tsx) | Once per major section. The subtitle is optional |
+| StatusBadge | [components/implementation-status.tsx](components/implementation-status.tsx) | Semantic pill in `status-*` with an icon and a word: Done, In progress, Not started, N/A |
 | SiteHeader / SiteFooter | [components/site-header.tsx](components/site-header.tsx), [components/site-footer.tsx](components/site-footer.tsx) | Page chrome |
 
 Add more shadcn primitives with `npx shadcn@latest add <name>`. They pick up the tokens automatically.

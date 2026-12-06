@@ -61,6 +61,10 @@
   --color-signal-strong: var(--signal-strong);
   --color-signal-moderate: var(--signal-moderate);
   --color-signal-weak: var(--signal-weak);
+
+  /* Implementation status (not market state) */
+  --color-status-done: var(--status-done);
+  --color-status-progress: var(--status-progress);
 }
 
 /* ── Light theme: warm parchment + cinnamon accents ── */
@@ -101,6 +105,10 @@
   --signal-strong: oklch(0.50 0.14 150);
   --signal-moderate: oklch(0.52 0.14 80);
   --signal-weak: oklch(0.52 0.17 25);
+
+  /* Implementation status: green done, blue in progress (issue-tracker convention) */
+  --status-done: oklch(0.50 0.14 150);
+  --status-progress: oklch(0.50 0.13 250);
 
   --sidebar: oklch(0.97 0.006 75);
   --sidebar-foreground: oklch(0.18 0.02 50);
@@ -146,6 +154,9 @@
   --signal-strong: oklch(0.74 0.14 150);
   --signal-moderate: oklch(0.78 0.14 80);
   --signal-weak: oklch(0.72 0.17 25);
+
+  --status-done: oklch(0.74 0.14 150);
+  --status-progress: oklch(0.74 0.11 250);
 
   --sidebar: oklch(0.195 0.015 50);
   --sidebar-foreground: oklch(0.93 0.008 70);
