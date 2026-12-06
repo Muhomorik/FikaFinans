@@ -61,7 +61,9 @@ public sealed class JsonYieldRaccoonSettingsStore(ILogger logger, string directo
         Backend = new YieldRaccoonBackendSettings
         {
             BaseUrl = loaded?.Backend?.BaseUrl ?? string.Empty,
-            ApiKey = loaded?.Backend?.ApiKey ?? string.Empty,
+            TenantId = loaded?.Backend?.TenantId ?? string.Empty,
+            ApiClientId = loaded?.Backend?.ApiClientId ?? string.Empty,
+            ClientAppId = loaded?.Backend?.ClientAppId ?? string.Empty,
         },
     };
 }

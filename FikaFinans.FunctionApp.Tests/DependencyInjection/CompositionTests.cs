@@ -151,7 +151,6 @@ public sealed class CompositionTests
         Rebuild(new Dictionary<string, string?>
         {
             ["YieldRaccoon:Backend:BaseUrl"] = "https://yr.example",
-            ["YieldRaccoon:Backend:ApiKey"] = "yr-key",
         });
 
         // Act
@@ -162,7 +161,6 @@ public sealed class CompositionTests
         Assert.Multiple(() =>
         {
             Assert.That(options.BaseUrl, Is.EqualTo("https://yr.example"));
-            Assert.That(options.ApiKey, Is.EqualTo("yr-key"));
             Assert.That(source.IsConfigured, Is.True);
         });
     }
@@ -181,7 +179,6 @@ public sealed class CompositionTests
         Assert.Multiple(() =>
         {
             Assert.That(options.BaseUrl, Is.Empty);
-            Assert.That(options.ApiKey, Is.Empty);
             Assert.That(source.IsConfigured, Is.False);
         });
     }

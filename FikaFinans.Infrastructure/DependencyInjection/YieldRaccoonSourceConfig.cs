@@ -22,7 +22,7 @@ public static class YieldRaccoonSourceConfig
     public static YieldRaccoonBackendOptions BackendOptions(YieldRaccoonSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return new YieldRaccoonBackendOptions { BaseUrl = settings.Backend.BaseUrl, ApiKey = settings.Backend.ApiKey };
+        return new YieldRaccoonBackendOptions { BaseUrl = settings.Backend.BaseUrl };
     }
 
     /// <summary>

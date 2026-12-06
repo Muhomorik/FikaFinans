@@ -94,7 +94,7 @@ public sealed class JsonYieldRaccoonSettingsStoreTests
 
     [TestCase("{}")]
     [TestCase("""{ "sqlite": null, "backend": null }""")]
-    [TestCase("""{ "sqlite": { "yieldRaccoonDbPath": null }, "backend": { "baseUrl": null, "apiKey": null } }""")]
+    [TestCase("""{ "sqlite": { "yieldRaccoonDbPath": null }, "backend": { "baseUrl": null, "tenantId": null, "apiClientId": null, "clientAppId": null } }""")]
     public void Load_DataMissingFromFile_FallsBackToEmptySections(string json)
     {
         // Arrange
@@ -132,7 +132,13 @@ public sealed class JsonYieldRaccoonSettingsStoreTests
         var saved = new YieldRaccoonSettings
         {
             Sqlite = new YieldRaccoonDbSettings { YieldRaccoonDbPath = DbPath },
-            Backend = new YieldRaccoonBackendSettings { BaseUrl = "https://yr.example", ApiKey = "key" },
+            Backend = new YieldRaccoonBackendSettings
+            {
+                BaseUrl = "https://yr.example",
+                TenantId = "00000000-0000-0000-0000-000000000001",
+                ApiClientId = "00000000-0000-0000-0000-000000000002",
+                ClientAppId = "00000000-0000-0000-0000-000000000003",
+            },
         };
 
         // Act
@@ -141,5 +147,24 @@ public sealed class JsonYieldRaccoonSettingsStoreTests
 
         // Assert
         Assert.That(loaded, Is.EqualTo(saved));
+    }
+
+    [Test]
+    public void Load_OldApiKeyInFile_IsIgnoredAndDroppedOnSave()
+    {
+        // Arrange
+        File.WriteAllText(FilePath, """{ "backend": { "baseUrl": "https://yr.example", "apiKey": "old-key" } }""");
+        var sut = CreateSut();
+
+        // Act
+        var settings = sut.Load();
+        sut.Save(settings);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(settings.Backend.BaseUrl, Is.EqualTo("https://yr.example"));
+            Assert.That(File.ReadAllText(FilePath), Does.Not.Contain("apiKey").And.Not.Contain("old-key"));
+        });
     }
 }

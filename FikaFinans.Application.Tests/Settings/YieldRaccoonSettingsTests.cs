@@ -25,7 +25,9 @@ public sealed class YieldRaccoonSettingsTests
         {
             Assert.That(settings.Sqlite.YieldRaccoonDbPath, Is.Empty);
             Assert.That(settings.Backend.BaseUrl, Is.Empty);
-            Assert.That(settings.Backend.ApiKey, Is.Empty);
+            Assert.That(settings.Backend.TenantId, Is.Empty);
+            Assert.That(settings.Backend.ApiClientId, Is.Empty);
+            Assert.That(settings.Backend.ClientAppId, Is.Empty);
         });
     }
 
@@ -40,7 +42,9 @@ public sealed class YieldRaccoonSettingsTests
         {
             Assert.That(settings.Sqlite.YieldRaccoonDbPath, Is.Empty);
             Assert.That(settings.Backend.BaseUrl, Is.Empty);
-            Assert.That(settings.Backend.ApiKey, Is.Empty);
+            Assert.That(settings.Backend.TenantId, Is.Empty);
+            Assert.That(settings.Backend.ApiClientId, Is.Empty);
+            Assert.That(settings.Backend.ClientAppId, Is.Empty);
         });
     }
 
@@ -57,7 +61,7 @@ public sealed class YieldRaccoonSettingsTests
         Assert.Multiple(() =>
         {
             Assert.That(settings.Backend.BaseUrl, Is.EqualTo("https://yr.example"));
-            Assert.That(settings.Backend.ApiKey, Is.Empty);
+            Assert.That(settings.Backend.ApiClientId, Is.Empty);
             Assert.That(settings.Sqlite.YieldRaccoonDbPath, Is.Empty);
         });
     }
@@ -69,7 +73,13 @@ public sealed class YieldRaccoonSettingsTests
         var original = new YieldRaccoonSettings
         {
             Sqlite = new YieldRaccoonDbSettings { YieldRaccoonDbPath = @"C:\yr\YieldRaccoon.db" },
-            Backend = new YieldRaccoonBackendSettings { BaseUrl = "https://yr.example", ApiKey = "key" },
+            Backend = new YieldRaccoonBackendSettings
+            {
+                BaseUrl = "https://yr.example",
+                TenantId = "00000000-0000-0000-0000-000000000001",
+                ApiClientId = "00000000-0000-0000-0000-000000000002",
+                ClientAppId = "00000000-0000-0000-0000-000000000003",
+            },
         };
 
         // Act
@@ -80,7 +90,8 @@ public sealed class YieldRaccoonSettingsTests
         Assert.Multiple(() =>
         {
             Assert.That(json, Does.Contain("\"sqlite\"").And.Contain("\"yieldRaccoonDbPath\""));
-            Assert.That(json, Does.Contain("\"backend\"").And.Contain("\"baseUrl\"").And.Contain("\"apiKey\""));
+            Assert.That(json, Does.Contain("\"backend\"").And.Contain("\"baseUrl\"")
+                .And.Contain("\"tenantId\"").And.Contain("\"apiClientId\"").And.Contain("\"clientAppId\""));
             Assert.That(loaded, Is.EqualTo(original));
         });
     }

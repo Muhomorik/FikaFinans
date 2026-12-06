@@ -23,7 +23,6 @@ public sealed class NavSyncModuleTests
 {
     private const string DbPath = @"C:\yr\YieldRaccoon.db";
     private const string BaseUrl = "https://yr.example";
-    private const string ApiKey = "yr-key";
 
     private IContainer? _container;
 
@@ -38,7 +37,7 @@ public sealed class NavSyncModuleTests
         builder.RegisterInstance(new YieldRaccoonSettings
         {
             Sqlite = new YieldRaccoonDbSettings { YieldRaccoonDbPath = DbPath },
-            Backend = new YieldRaccoonBackendSettings { BaseUrl = BaseUrl, ApiKey = ApiKey },
+            Backend = new YieldRaccoonBackendSettings { BaseUrl = BaseUrl },
         });
         builder.RegisterInstance(TimeProvider.System);
         builder.RegisterInstance(new Mock<IDbContextFactory<BankDbContext>>().Object);
@@ -144,11 +143,7 @@ public sealed class NavSyncModuleTests
         var options = container.Resolve<YieldRaccoonBackendOptions>();
 
         // Assert
-        Assert.Multiple(() =>
-        {
-            Assert.That(options.BaseUrl, Is.EqualTo(BaseUrl));
-            Assert.That(options.ApiKey, Is.EqualTo(ApiKey));
-        });
+        Assert.That(options.BaseUrl, Is.EqualTo(BaseUrl));
     }
 
     [TestCase(YieldRaccoonSource.Sqlite, DbPath)]

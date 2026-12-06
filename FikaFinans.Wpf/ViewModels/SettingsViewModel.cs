@@ -32,7 +32,9 @@ public sealed class SettingsViewModel : ViewModelBase
     private string _activeYieldRaccoonSource = "YieldRaccoon DB";
     private string _yieldRaccoonDbPath = string.Empty;
     private string _yieldRaccoonBackendUrl = string.Empty;
-    private string _yieldRaccoonBackendApiKey = string.Empty;
+    private string _yieldRaccoonTenantId = string.Empty;
+    private string _yieldRaccoonApiClientId = string.Empty;
+    private string _yieldRaccoonClientAppId = string.Empty;
     private string _navSyncFilePath = string.Empty;
     private string _yieldRaccoonFilePath = string.Empty;
 
@@ -81,8 +83,14 @@ public sealed class SettingsViewModel : ViewModelBase
     /// <summary>Base URL of the YieldRaccoon backend's HTTP API (the Backend source).</summary>
     public string YieldRaccoonBackendUrl { get => _yieldRaccoonBackendUrl; set => SetProperty(ref _yieldRaccoonBackendUrl, value, nameof(YieldRaccoonBackendUrl)); }
 
-    /// <summary>API key for the YieldRaccoon backend (the Backend source).</summary>
-    public string YieldRaccoonBackendApiKey { get => _yieldRaccoonBackendApiKey; set => SetProperty(ref _yieldRaccoonBackendApiKey, value, nameof(YieldRaccoonBackendApiKey)); }
+    /// <summary>Entra tenant the YieldRaccoon backend's API is registered in.</summary>
+    public string YieldRaccoonTenantId { get => _yieldRaccoonTenantId; set => SetProperty(ref _yieldRaccoonTenantId, value, nameof(YieldRaccoonTenantId)); }
+
+    /// <summary>Application (client) ID of the YieldRaccoon backend's API registration.</summary>
+    public string YieldRaccoonApiClientId { get => _yieldRaccoonApiClientId; set => SetProperty(ref _yieldRaccoonApiClientId, value, nameof(YieldRaccoonApiClientId)); }
+
+    /// <summary>Application (client) ID of FikaFinans' own public-client registration, used to sign in.</summary>
+    public string YieldRaccoonClientAppId { get => _yieldRaccoonClientAppId; set => SetProperty(ref _yieldRaccoonClientAppId, value, nameof(YieldRaccoonClientAppId)); }
 
     /// <summary>Where the company filter is stored (navsync.json).</summary>
     public string NavSyncFilePath { get => _navSyncFilePath; private set => SetProperty(ref _navSyncFilePath, value, nameof(NavSyncFilePath)); }
@@ -327,7 +335,9 @@ public sealed class SettingsViewModel : ViewModelBase
             var yr = _yieldRaccoonStore.Load();
             YieldRaccoonDbPath = yr.Sqlite.YieldRaccoonDbPath;
             YieldRaccoonBackendUrl = yr.Backend.BaseUrl;
-            YieldRaccoonBackendApiKey = yr.Backend.ApiKey;
+            YieldRaccoonTenantId = yr.Backend.TenantId;
+            YieldRaccoonApiClientId = yr.Backend.ApiClientId;
+            YieldRaccoonClientAppId = yr.Backend.ClientAppId;
         }
     }
 
@@ -341,7 +351,9 @@ public sealed class SettingsViewModel : ViewModelBase
             Backend = new YieldRaccoonBackendSettings
             {
                 BaseUrl = YieldRaccoonBackendUrl?.Trim() ?? string.Empty,
-                ApiKey = YieldRaccoonBackendApiKey ?? string.Empty,
+                TenantId = YieldRaccoonTenantId?.Trim() ?? string.Empty,
+                ApiClientId = YieldRaccoonApiClientId?.Trim() ?? string.Empty,
+                ClientAppId = YieldRaccoonClientAppId?.Trim() ?? string.Empty,
             },
         });
     }

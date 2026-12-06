@@ -207,16 +207,30 @@
                                            Style="{StaticResource ff.SubheaderStyle}"
                                            Margin="{StaticResource ff.SubsectionSpacing}"/>
                                 <TextBox Text="{Binding YieldRaccoonBackendUrl, UpdateSourceTrigger=PropertyChanged}"
-                                         mah:TextBoxHelper.Watermark="https://… (empty = not set)"
+                                         mah:TextBoxHelper.Watermark="https://localhost:&lt;port&gt; or https://&lt;your-backend&gt; (empty = not set)"
                                          mah:ControlsHelper.CornerRadius="4"/>
 
-                                <TextBlock Text="YieldRaccoon backend API key"
+                                <!-- Entra sign-in: IDs only, no secrets. -->
+                                <TextBlock Text="Tenant ID"
                                            Style="{StaticResource ff.SubheaderStyle}"
                                            Margin="{StaticResource ff.SubsectionSpacing}"/>
-                                <PasswordBox Style="{StaticResource MahApps.Styles.PasswordBox.Win8}"
-                                             mah:TextBoxHelper.Watermark="API key (optional)"
-                                             mah:ControlsHelper.CornerRadius="4"
-                                             mahShared:PasswordBoxBindingBehavior.Password="{Binding YieldRaccoonBackendApiKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBox Text="{Binding YieldRaccoonTenantId, UpdateSourceTrigger=PropertyChanged}"
+                                         mah:TextBoxHelper.Watermark="Entra tenant of the backend's API"
+                                         mah:ControlsHelper.CornerRadius="4"/>
+
+                                <TextBlock Text="API client ID"
+                                           Style="{StaticResource ff.SubheaderStyle}"
+                                           Margin="{StaticResource ff.SubsectionSpacing}"/>
+                                <TextBox Text="{Binding YieldRaccoonApiClientId, UpdateSourceTrigger=PropertyChanged}"
+                                         mah:TextBoxHelper.Watermark="Application (client) ID of the backend's API"
+                                         mah:ControlsHelper.CornerRadius="4"/>
+
+                                <TextBlock Text="Client app ID"
+                                           Style="{StaticResource ff.SubheaderStyle}"
+                                           Margin="{StaticResource ff.SubsectionSpacing}"/>
+                                <TextBox Text="{Binding YieldRaccoonClientAppId, UpdateSourceTrigger=PropertyChanged}"
+                                         mah:TextBoxHelper.Watermark="Application (client) ID of FikaFinans' own registration"
+                                         mah:ControlsHelper.CornerRadius="4"/>
 
                                 <TextBlock Text="{Binding YieldRaccoonFilePath, StringFormat='Saved to {0}'}"
                                            Style="{StaticResource ff.SmallStyle}"

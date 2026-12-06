@@ -28,13 +28,28 @@ public sealed record YieldRaccoonDbSettings
     public string YieldRaccoonDbPath { get; init; } = string.Empty;
 }
 
-/// <summary>Configuration for reading the YieldRaccoon backend's HTTP API.</summary>
+/// <summary>
+/// Configuration for reading the YieldRaccoon backend's HTTP API, which signs callers in with
+/// Microsoft Entra ID. None of these values is a secret: the IDs only say <i>where</i> to sign in.
+/// </summary>
 [DebuggerDisplay("BaseUrl = {BaseUrl,nq}")]
 public sealed record YieldRaccoonBackendSettings
 {
     /// <summary>The backend's base URL. Empty → not configured.</summary>
     public string BaseUrl { get; init; } = string.Empty;
 
-    /// <summary>The backend's API key. Empty when the backend needs none.</summary>
-    public string ApiKey { get; init; } = string.Empty;
+    /// <summary>The Entra tenant the backend's API is registered in. Used by the WPF sign-in.</summary>
+    public string TenantId { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The backend API's application (client) ID. The token scope is built from it:
+    /// <c>api://{ApiClientId}/...</c>.
+    /// </summary>
+    public string ApiClientId { get; init; } = string.Empty;
+
+    /// <summary>
+    /// FikaFinans' own public-client app registration, which the WPF app signs in as.
+    /// Not used by the Function App, which signs in with its managed identity.
+    /// </summary>
+    public string ClientAppId { get; init; } = string.Empty;
 }

@@ -12,7 +12,4 @@ public sealed record YieldRaccoonBackendOptions
 {
     /// <summary>The backend's base URL. Empty → not configured.</summary>
     public string BaseUrl { get; init; } = string.Empty;
-
-    /// <summary>The backend's API key. Empty when the backend needs none.</summary>
-    public string ApiKey { get; init; } = string.Empty;
 }
