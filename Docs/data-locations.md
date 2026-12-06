@@ -9,7 +9,7 @@ What the pipeline tables hold, column by column, is on [pipeline-data.md](./pipe
 
 | Where | What | Kind |
 | --- | --- | --- |
-| `%LOCALAPPDATA%\FikaFinans\` | `settings.json`, `navsync.json`, `yieldraccoon.json`, `foundry-files.json` | settings: edited in the Settings window |
+| `%LOCALAPPDATA%\FikaFinans\` | `settings.json`, `navsync.json`, `yieldraccoon.json`, `yieldraccoon-auth.json`, `foundry-files.json` | settings: edited in the Settings window |
 | `Documents\FikaFinans\` | `fikafinans.db`, `inputs\`, `stepOutputs\`, `Agents\`, `exports\` | data: written by runs and the bank |
 | Next to the exe | `logs\pipeline.log`, `appsettings.json` | logs and startup configuration |
 | Anywhere (path in `yieldraccoon.json`) | YieldRaccoon's own database | external, **read-only** |
@@ -25,7 +25,8 @@ Small JSON files, camelCase, rewritten whole on save. Apply on restart.
 | --- | --- | --- | --- |
 | `settings.json` | database provider and path, models and Foundry, folders, schedules, sync, pipeline flags (`AppSettings`) | `JsonAppSettingsStore` | written with defaults |
 | `navsync.json` | `companyFilter`: which company's funds NAV Sync and the pipeline look at | `JsonNavSyncSettingsStore` | written with `Schroder` |
-| `yieldraccoon.json` | where YieldRaccoon data is read from, one section per source: `sqlite.yieldRaccoonDbPath`, `backend.baseUrl`, `backend.apiKey` | `JsonYieldRaccoonSettingsStore` | written empty, so the source reports "not set" |
+| `yieldraccoon.json` | where YieldRaccoon data is read from, one section per source: `sqlite.yieldRaccoonDbPath`; `backend.baseUrl`, `backend.tenantId`, `backend.apiClientId`, `backend.clientAppId` (Entra IDs, not secrets) | `JsonYieldRaccoonSettingsStore` | written empty, so the source reports "not set" |
+| `yieldraccoon-auth.json` | which account signed in to the YieldRaccoon backend (`AuthenticationRecord`, not a secret); see [yieldraccoon-backend-auth.md](./yieldraccoon-backend-auth.md) | `YieldRaccoonInteractiveSignIn` | not signed in; written by **Sign in…**, deleted by **Sign out** |
 | `foundry-files.json` | the Foundry file uploads the app already made | `FoundryFileStore` | recreated as files are uploaded |
 
 `navsync.json` and `yieldraccoon.json` are both edited on **Settings → NAV Sync**, in two separate groups. The active YieldRaccoon source is shown there but set in code.
@@ -54,7 +55,9 @@ The `navSync` section disappears from `settings.json` the next time Settings sav
 
 </details>
 
-Secrets such as the Foundry key, the backend key and the YieldRaccoon backend key are stored as plain text in these files. They're under the user's profile, so don't copy the folder anywhere shared.
+Secrets such as the Foundry key and the backend key are stored as plain text in these files. They're under the user's profile, so don't copy the folder anywhere shared.
+
+The YieldRaccoon backend needs no key: it signs in with Entra ID. Its tokens are in Azure.Identity's token cache `FikaFinans.YieldRaccoon`, encrypted with Windows DPAPI, not in these files.
 
 ## Data — `Documents\FikaFinans\`
 
@@ -92,7 +95,9 @@ The Function App reads settings from **App Settings** in Azure, or `local.settin
 | --- | --- | --- |
 | `NavSync__CompanyFilter` | `navsync.json` → `companyFilter` | `Schroder`; set it empty for all companies |
 | `YieldRaccoon__Backend__BaseUrl` | `yieldraccoon.json` → `backend.baseUrl` | the backend source reports "not set" |
-| `YieldRaccoon__Backend__ApiKey` | `yieldraccoon.json` → `backend.apiKey` | empty |
+| `YieldRaccoon__Backend__ApiClientId` | `yieldraccoon.json` → `backend.apiClientId` | no token scope: every backend read fails with "API client ID is not set" |
+
+The Function App signs in to the YieldRaccoon backend with its managed identity, so it needs neither a tenant ID nor a client app ID. See [yieldraccoon-backend-auth.md](./yieldraccoon-backend-auth.md).
 | `AzureTables__ServiceUri` | none, WPF keeps its pipeline tables in `fikafinans.db` | the first pipeline-table read fails with an error naming this setting |
 
 Its per-fund pipeline state lives in the Azure table `IsinProgress`, at `https://<your-storage-account>.table.core.windows.net`. Rows and columns match `fikafinans.db`'s `IsinProgress` table.
@@ -110,10 +115,12 @@ Each host fixes its backends as constants: WPF in `App.xaml.cs`, the Function Ap
 | Backend | WPF | Function App |
 | --- | --- | --- |
 | `PipelineStore`: pipeline tables | `Sqlite`: `fikafinans.db` | `AzureDataTables`: table `IsinProgress` |
-| `YieldRaccoonSource`: fund and NAV data | `Sqlite`: YieldRaccoon's database | `Backend`: HTTP, placeholder data today |
+| `YieldRaccoonSource`: fund and NAV data | `Sqlite`: YieldRaccoon's database | `Backend`: HTTP, `GET /api/fund-nav/latest` |
+| `YieldRaccoonBackendCaller`: who calls the backend | `User`: the signed-in user | `App`: the managed identity |
 | `MessageBus`: signals | `Rx`: in process, nothing stored | `QueueStorage`: not built |
 
 ## Related
 
 - [pipeline-data.md](./pipeline-data.md): the pipeline tables and the step configuration
+- [yieldraccoon-backend-auth.md](./yieldraccoon-backend-auth.md): how each host signs in to the YieldRaccoon backend
 - [storage-schema.md](./storage-schema.md): the bank tables and the storage contract

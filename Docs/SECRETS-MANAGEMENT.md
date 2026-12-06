@@ -16,8 +16,12 @@
 ## FikaFinans WPF Configuration
 
 The WPF app keeps its settings in JSON files under the user profile. Secrets such as
-the Foundry key, the backend key and the YieldRaccoon backend key are stored there as
-**plain text**. Don't copy that folder anywhere shared.
+the Foundry key and the backend key are stored there as **plain text**. Don't copy that
+folder anywhere shared.
+
+The YieldRaccoon backend needs no key: you sign in with Microsoft Entra ID on
+Settings → NAV Sync, and the tokens are kept in Azure.Identity's DPAPI-encrypted cache.
+See [yieldraccoon-backend-auth.md](yieldraccoon-backend-auth.md).
 
 Every file, key and default is listed in [data-locations.md](data-locations.md), the
 source of truth. It isn't repeated here.
@@ -56,11 +60,15 @@ Set in Azure Portal → Function App → **Environment variables**, or locally i
 | `AzureTables__ServiceUri` | Table endpoint for Managed Identity auth: `https://<your-storage-account>.table.core.windows.net` | No — just a URL |
 | `NavSync__CompanyFilter` | Company filter for NAV Sync (empty = all companies) | No |
 | `YieldRaccoon__Backend__BaseUrl` | YieldRaccoon backend URL: `https://<your-backend>` | No — just a URL |
-| `YieldRaccoon__Backend__ApiKey` | YieldRaccoon backend API key | **Yes — rotate if leaked** |
+| `YieldRaccoon__Backend__ApiClientId` | Application (client) ID of the YieldRaccoon backend's API registration: `<api-client-id>` | No — an ID, not a secret |
 
 > **Managed Identity:** Table data access uses `DefaultAzureCredential` with the
 > Function App's system-assigned managed identity, so no keys or connection strings are needed.
 > See [AZURE-DEPLOYMENT.md](AZURE-DEPLOYMENT.md#storage--security-managed-identity--rbac).
+>
+> The same identity signs in to the YieldRaccoon backend. It needs the backend API's
+> `Funds.Read` app role, assigned once with the CLI. Steps in
+> [yieldraccoon-backend-auth.md](yieldraccoon-backend-auth.md#function-app-managed-identity).
 
 ## GitHub Actions Secrets (CI/CD)
 

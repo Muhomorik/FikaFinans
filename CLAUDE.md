@@ -158,6 +158,7 @@ This project shares a backend with [SemanticKernel-FundDocsQnA-dotnet-nextjs](ht
 | [Secrets Management](Docs/SECRETS-MANAGEMENT.md) | Function App settings, keyless auth, GitHub secrets — placeholder until deployed |
 | [Data locations](Docs/data-locations.md) | Where every settings file, database, input and log lives, for WPF and the Function App — update when adding a file or setting |
 | [Pipeline data](Docs/pipeline-data.md) | The pipeline tables, column by column, and each step's configuration |
+| [YieldRaccoon backend sign-in](Docs/yieldraccoon-backend-auth.md) | How WPF (browser sign-in) and the Function App (managed identity) get Entra tokens for the YieldRaccoon backend; one-time Entra setup, troubleshooting |
 | [FikaForecast README](FikaForecast/README.md) | App overview, pipeline, model comparison, roadmap |
 | [Claude Code tooling](Docs/claude-code-tooling.md) | Plugins (user scope, not in repo), MCP servers, skills — update when adding a plugin |
 

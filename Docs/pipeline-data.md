@@ -365,7 +365,7 @@ Registered in `NavSyncModule`, which both hosts load: WPF through
 | Interface | Keyed by | WPF | Function App |
 | --- | --- | --- | --- |
 | `IIsinProgressRepository`: the `IsinProgress` row | `PipelineStore` | `SqliteIsinProgressRepository`: built | `AzureDataTablesIsinProgressRepository`: **stub**, reads return nothing, writes throw |
-| `ILatestNavProvider`: each fund's latest NAV date | `YieldRaccoonSource` | `YieldRaccoonSqliteNavProvider`: built | `YieldRaccoonBackendNavProvider`: **placeholder**, returns hard-coded funds |
+| `ILatestNavProvider`: each fund's latest NAV date | `YieldRaccoonSource` | `YieldRaccoonSqliteNavProvider`: built | `YieldRaccoonBackendNavProvider`: built, `GET /api/fund-nav/latest` with an Entra token |
 | `INavSignalPublisher`: raises a fund's signal | `MessageBus` | `LocalRxNavSignalBus`: built; also the `INavSignalSource` | `QueueStorageNavSignalPublisher`: **stub**, throws |
 
 ### Configuration each `YieldRaccoonSource` gets
@@ -377,7 +377,12 @@ names the source for the UI.
 | `YieldRaccoonSource` | Options object | WPF: `yieldraccoon.json` | Function App: app settings |
 | --- | --- | --- | --- |
 | `Sqlite` | `YieldRaccoonDbOptions` | `sqlite.yieldRaccoonDbPath` | — |
-| `Backend` | `YieldRaccoonBackendOptions` | `backend.baseUrl`, `backend.apiKey` | `YieldRaccoon__Backend__BaseUrl`, `YieldRaccoon__Backend__ApiKey` |
+| `Backend` | `YieldRaccoonBackendOptions` (`BaseUrl`, `Scope`) | `backend.baseUrl`, `backend.apiClientId`; sign-in also uses `backend.tenantId`, `backend.clientAppId` | `YieldRaccoon__Backend__BaseUrl`, `YieldRaccoon__Backend__ApiClientId` |
+
+The token scope depends on who calls, `YieldRaccoonBackendCaller`, set once per host: WPF calls
+as the signed-in `User` (`api://<api-client-id>/Funds.Read.Delegated`), the Function App as the
+`App` (`api://<api-client-id>/.default`). The token comes from the host's
+`YieldRaccoonBackendCredential`. Details: [yieldraccoon-backend-auth.md](./yieldraccoon-backend-auth.md).
 
 `NavSyncOptions` (the company filter) is the same for every key:
 `navsync.json` in WPF, `NavSync__CompanyFilter` in the Function App.
