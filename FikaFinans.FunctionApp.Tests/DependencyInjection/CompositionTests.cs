@@ -196,7 +196,7 @@ public sealed class CompositionTests
     }
 
     [Test]
-    public async Task RegisterServices_NavSyncApi_ServesPlaceholderFunds()
+    public async Task RegisterServices_NavSyncApi_NoBackendUrl_ServesEmptyOverview()
     {
         // Arrange — an empty progress store in place of Azure Tables: this checks the wiring, not storage.
         var emptyStore = new Mock<IIsinProgressRepository>();
@@ -212,15 +212,14 @@ public sealed class CompositionTests
         // Act
         var result = await api.GetOverview(new DefaultHttpContext().Request, CancellationToken.None);
 
-        // Assert — the YR placeholder's funds, none processed yet (the store is empty).
+        // Assert — no YR backend URL set: the source reads no funds, and the API still answers.
         Assert.That(result, Is.InstanceOf<OkObjectResult>());
         var dto = (NavSyncOverviewDto)((OkObjectResult)result).Value!;
         Assert.Multiple(() =>
         {
             Assert.That(dto.Company, Is.EqualTo("Schroder"));
-            Assert.That(dto.Funds, Is.Not.Empty);
-            Assert.That(dto.Funds.Select(f => f.Status), Is.All.EqualTo("new"));
-            Assert.That(dto.Counts.Waiting, Is.EqualTo(dto.Counts.Total));
+            Assert.That(dto.Funds, Is.Empty);
+            Assert.That(dto.Counts.Total, Is.Zero);
         });
     }
 }

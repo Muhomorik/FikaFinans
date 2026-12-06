@@ -59,7 +59,8 @@ public sealed class NavSyncModule(
 
         builder.Register(ctx => new YieldRaccoonBackendNavProvider(
                 LogManager.GetLogger(nameof(YieldRaccoonBackendNavProvider)),
-                ctx.Resolve<YieldRaccoonBackendOptions>()))
+                ctx.Resolve<YieldRaccoonBackendOptions>(),
+                new HttpClient()))
             .Keyed<ILatestNavProvider>(YieldRaccoonSource.Backend)
             .SingleInstance();
 
