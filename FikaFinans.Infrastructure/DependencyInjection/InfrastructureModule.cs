@@ -20,6 +20,7 @@ using FikaFinans.Application.Settings;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.UseCases;
 using FikaFinans.Application.Schedules;
+using FikaFinans.Application.YieldRaccoon;
 using FikaFinans.Domain.Models;
 using FikaFinans.Infrastructure.Bank;
 using FikaFinans.Infrastructure.Bank.Persistence;
@@ -974,6 +975,20 @@ public sealed class InfrastructureModule(PipelineStore storage, YieldRaccoonSour
 
         builder.Register(ctx => ctx.Resolve<IYieldRaccoonSettingsStore>().Load())
             .As<YieldRaccoonSettings>()
+            .SingleInstance();
+
+        // The desktop user signs in to the YieldRaccoon backend through the browser. The same
+        // instance is the UI's sign-in and the token source of the backend's HTTP client.
+        builder.Register(ctx => new YieldRaccoonInteractiveSignIn(
+                LogManager.GetLogger(nameof(YieldRaccoonInteractiveSignIn)),
+                ctx.Resolve<YieldRaccoonSettings>().Backend,
+                SettingsDirectory(ctx),
+                options => new InteractiveBrowserCredential(options)))
+            .AsSelf()
+            .As<IYieldRaccoonSignIn>()
+            .SingleInstance();
+        builder.Register(ctx => new YieldRaccoonBackendCredential(ctx.Resolve<YieldRaccoonInteractiveSignIn>()))
+            .AsSelf()
             .SingleInstance();
     }
 
