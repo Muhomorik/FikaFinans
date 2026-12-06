@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FikaFinans.FunctionApp.Test
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FikaFinans.Infrastructure.Tests", "FikaFinans.Infrastructure.Tests\FikaFinans.Infrastructure.Tests.csproj", "{7081F2B5-F81F-499E-94B3-20175AE5C8A5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FikaFinans.Wpf.Tests", "FikaFinans.Wpf.Tests\FikaFinans.Wpf.Tests.csproj", "{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -153,6 +155,18 @@ Global
 		{7081F2B5-F81F-499E-94B3-20175AE5C8A5}.Release|x64.Build.0 = Release|Any CPU
 		{7081F2B5-F81F-499E-94B3-20175AE5C8A5}.Release|x86.ActiveCfg = Release|Any CPU
 		{7081F2B5-F81F-499E-94B3-20175AE5C8A5}.Release|x86.Build.0 = Release|Any CPU
+		{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}.Debug|x64.ActiveCfg = Debug|x64
+		{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}.Debug|x64.Build.0 = Debug|x64
+		{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}.Debug|x86.Build.0 = Debug|Any CPU
+		{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}.Release|x64.ActiveCfg = Release|x64
+		{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}.Release|x64.Build.0 = Release|x64
+		{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}.Release|x86.ActiveCfg = Release|Any CPU
+		{E5D2C96D-05ED-4B7D-98FE-66DFF7B034E0}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

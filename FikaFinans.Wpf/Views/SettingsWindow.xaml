@@ -232,6 +232,24 @@
                                          mah:TextBoxHelper.Watermark="Application (client) ID of FikaFinans' own registration"
                                          mah:ControlsHelper.CornerRadius="4"/>
 
+                                <!-- Sign in uses the IDs above as typed: no Save + restart needed first. -->
+                                <StackPanel Orientation="Horizontal" Margin="{StaticResource ff.SubsectionSpacing}">
+                                    <Button Command="{Binding SignInYieldRaccoonCommand}"
+                                            Style="{StaticResource ff.ButtonStyle}"
+                                            Padding="12,4"
+                                            Content="Sign in…"
+                                            ToolTip="Opens the browser to sign in with Microsoft Entra ID"/>
+                                    <Button Command="{Binding SignOutYieldRaccoonCommand}"
+                                            Style="{StaticResource ff.ButtonStyle}"
+                                            Padding="12,4"
+                                            Margin="8,0,0,0"
+                                            Content="Sign out"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding YieldRaccoonSignInText}"
+                                           Style="{StaticResource ff.SmallStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="{StaticResource ff.CompactSpacing}"/>
+
                                 <TextBlock Text="{Binding YieldRaccoonFilePath, StringFormat='Saved to {0}'}"
                                            Style="{StaticResource ff.SmallStyle}"
                                            Foreground="{StaticResource ff.MutedTextBrush}"

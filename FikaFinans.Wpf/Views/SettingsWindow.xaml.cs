@@ -9,5 +9,8 @@ public partial class SettingsWindow : MetroWindow
     {
         InitializeComponent();
         DataContext = viewModel;
+
+        // The view model follows the app-wide sign-in state; let go of it with the window.
+        Closed += (_, _) => viewModel.Dispose();
     }
 }

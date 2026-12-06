@@ -3,23 +3,33 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reactive.Concurrency;
+using System.Reactive.Linq;
 using System.Windows.Input;
 using DevExpress.Mvvm;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Schedules;
 using FikaFinans.Application.Settings;
+using FikaFinans.Application.YieldRaccoon;
 using FikaFinans.Domain.Models;
 using NLog;
 
 namespace FikaFinans.Wpf.ViewModels;
 
-public sealed class SettingsViewModel : ViewModelBase
+public sealed class SettingsViewModel : ViewModelBase, IDisposable
 {
     private readonly IAppSettingsStore? _store;
     private readonly INavSyncSettingsStore? _navSyncStore;
     private readonly IYieldRaccoonSettingsStore? _yieldRaccoonStore;
+    private readonly IYieldRaccoonSignIn? _signIn;
     private readonly IScheduleWriter? _scheduleWriter;
     private readonly ILogger? _logger;
+    private readonly IDisposable? _signInSubscription;
+
+    // ── YieldRaccoon backend sign-in (follows IYieldRaccoonSignIn.State) ──
+    private YieldRaccoonSignInStatus _signInStatus = YieldRaccoonSignInStatus.NotConfigured;
+    private string _yieldRaccoonSignInText = string.Empty;
+    private bool _isYieldRaccoonSignedIn;
 
     // ── Database tab ──────────────────────────────────────────────
     private string _dbProvider = "InMemory";
@@ -92,6 +102,12 @@ public sealed class SettingsViewModel : ViewModelBase
     /// <summary>Application (client) ID of FikaFinans' own public-client registration, used to sign in.</summary>
     public string YieldRaccoonClientAppId { get => _yieldRaccoonClientAppId; set => SetProperty(ref _yieldRaccoonClientAppId, value, nameof(YieldRaccoonClientAppId)); }
 
+    /// <summary>The YieldRaccoon backend sign-in, in words: "Signed in as …", "Not signed in.", …</summary>
+    public string YieldRaccoonSignInText { get => _yieldRaccoonSignInText; private set => SetProperty(ref _yieldRaccoonSignInText, value, nameof(YieldRaccoonSignInText)); }
+
+    /// <summary>True while signed in to the YieldRaccoon backend.</summary>
+    public bool IsYieldRaccoonSignedIn { get => _isYieldRaccoonSignedIn; private set => SetProperty(ref _isYieldRaccoonSignedIn, value, nameof(IsYieldRaccoonSignedIn)); }
+
     /// <summary>Where the company filter is stored (navsync.json).</summary>
     public string NavSyncFilePath { get => _navSyncFilePath; private set => SetProperty(ref _navSyncFilePath, value, nameof(NavSyncFilePath)); }
 
@@ -142,18 +158,28 @@ public sealed class SettingsViewModel : ViewModelBase
     public ICommand AddModelCommand { get; }
     public ICommand RemoveModelCommand { get; }
 
+    /// <summary>Opens the browser to sign in to the YieldRaccoon backend, with the IDs in the boxes.</summary>
+    public AsyncCommand SignInYieldRaccoonCommand { get; }
+
+    /// <summary>Forgets the YieldRaccoon backend sign-in.</summary>
+    public AsyncCommand SignOutYieldRaccoonCommand { get; }
+
     public SettingsViewModel(
         IAppSettingsStore store,
         INavSyncSettingsStore navSyncStore,
         IYieldRaccoonSettingsStore yieldRaccoonStore,
+        IYieldRaccoonSignIn signIn,
         NavSourceInfo yieldRaccoonSource,
         IScheduleWriter scheduleWriter,
+        IScheduler uiScheduler,
         ILogger logger) : this()
     {
         ArgumentNullException.ThrowIfNull(yieldRaccoonSource);
+        ArgumentNullException.ThrowIfNull(uiScheduler);
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _navSyncStore = navSyncStore ?? throw new ArgumentNullException(nameof(navSyncStore));
         _yieldRaccoonStore = yieldRaccoonStore ?? throw new ArgumentNullException(nameof(yieldRaccoonStore));
+        _signIn = signIn ?? throw new ArgumentNullException(nameof(signIn));
         _scheduleWriter = scheduleWriter ?? throw new ArgumentNullException(nameof(scheduleWriter));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         SettingsFilePath = store.SettingsFilePath;
@@ -161,6 +187,8 @@ public sealed class SettingsViewModel : ViewModelBase
         YieldRaccoonFilePath = yieldRaccoonStore.FilePath;
         ActiveYieldRaccoonSource = yieldRaccoonSource.Name;
         LoadFromStore();
+
+        _signInSubscription = signIn.State.ObserveOn(uiScheduler).Subscribe(OnSignInState);
     }
 
     public SettingsViewModel()
@@ -178,7 +206,39 @@ public sealed class SettingsViewModel : ViewModelBase
         OpenSettingsLocationCommand = new DelegateCommand(OnOpenSettingsLocation);
         AddModelCommand = new DelegateCommand(OnAddModel);
         RemoveModelCommand = new DelegateCommand<ModelDeploymentEntryViewModel>(OnRemoveModel);
+        SignInYieldRaccoonCommand = new AsyncCommand(OnSignInYieldRaccoonAsync,
+            () => _signIn is not null && _signInStatus != YieldRaccoonSignInStatus.SigningIn);
+        SignOutYieldRaccoonCommand = new AsyncCommand(OnSignOutYieldRaccoonAsync,
+            () => _signIn is not null && _signInStatus == YieldRaccoonSignInStatus.SignedIn);
     }
+
+    /// <summary>Stops following the sign-in state; called when the window closes.</summary>
+    public void Dispose() => _signInSubscription?.Dispose();
+
+    private void OnSignInState(YieldRaccoonSignInState state)
+    {
+        _signInStatus = state.Status;
+        YieldRaccoonSignInText = YieldRaccoonSignInDisplay.ForSettings(state);
+        IsYieldRaccoonSignedIn = state.Status == YieldRaccoonSignInStatus.SignedIn;
+        SignInYieldRaccoonCommand.RaiseCanExecuteChanged();
+        SignOutYieldRaccoonCommand.RaiseCanExecuteChanged();
+    }
+
+    // Uses the IDs as typed, so a first sign-in doesn't need Save + restart. Failures show up
+    // in the state text; only cancellation throws, and there is nothing to do about it here.
+    private async Task OnSignInYieldRaccoonAsync()
+    {
+        try
+        {
+            await _signIn!.SignInAsync(BuildYieldRaccoonBackendSettings());
+        }
+        catch (OperationCanceledException)
+        {
+            _logger?.Info("YR backend sign-in cancelled");
+        }
+    }
+
+    private Task OnSignOutYieldRaccoonAsync() => _signIn!.SignOutAsync();
 
     private void OnAddModel()
     {
@@ -348,15 +408,18 @@ public sealed class SettingsViewModel : ViewModelBase
         _yieldRaccoonStore?.Save(new YieldRaccoonSettings
         {
             Sqlite = new YieldRaccoonDbSettings { YieldRaccoonDbPath = YieldRaccoonDbPath?.Trim() ?? string.Empty },
-            Backend = new YieldRaccoonBackendSettings
-            {
-                BaseUrl = YieldRaccoonBackendUrl?.Trim() ?? string.Empty,
-                TenantId = YieldRaccoonTenantId?.Trim() ?? string.Empty,
-                ApiClientId = YieldRaccoonApiClientId?.Trim() ?? string.Empty,
-                ClientAppId = YieldRaccoonClientAppId?.Trim() ?? string.Empty,
-            },
+            Backend = BuildYieldRaccoonBackendSettings(),
         });
     }
+
+    // The backend section as typed in the boxes, trimmed.
+    private YieldRaccoonBackendSettings BuildYieldRaccoonBackendSettings() => new()
+    {
+        BaseUrl = YieldRaccoonBackendUrl?.Trim() ?? string.Empty,
+        TenantId = YieldRaccoonTenantId?.Trim() ?? string.Empty,
+        ApiClientId = YieldRaccoonApiClientId?.Trim() ?? string.Empty,
+        ClientAppId = YieldRaccoonClientAppId?.Trim() ?? string.Empty,
+    };
 
     private static void BrowseFolder(Action<string> setter)
     {
