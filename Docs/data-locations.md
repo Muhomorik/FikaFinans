@@ -96,11 +96,14 @@ The Function App reads settings from **App Settings** in Azure, or `local.settin
 | `NavSync__CompanyFilter` | `navsync.json` → `companyFilter` | `Schroder`; set it empty for all companies |
 | `YieldRaccoon__Backend__BaseUrl` | `yieldraccoon.json` → `backend.baseUrl` | the backend source reports "not set" |
 | `YieldRaccoon__Backend__ApiClientId` | `yieldraccoon.json` → `backend.apiClientId` | no token scope: every backend read fails with "API client ID is not set" |
+| `AzureTables__ServiceUri` | none, WPF keeps its pipeline tables in `fikafinans.db` | the first pipeline-table read fails with an error naming this setting |
+| `NavSync__CheckSchedule` (planned) | none, WPF checks when you press the button | the NAV check timer can't start. NCRONTAB in **UTC**, e.g. `0 30 6 * * *`; set it to when YR is already awake |
 
 The Function App signs in to the YieldRaccoon backend with its managed identity, so it needs neither a tenant ID nor a client app ID. See [yieldraccoon-backend-auth.md](./yieldraccoon-backend-auth.md).
-| `AzureTables__ServiceUri` | none, WPF keeps its pipeline tables in `fikafinans.db` | the first pipeline-table read fails with an error naming this setting |
 
 Its per-fund pipeline state lives in the Azure table `IsinProgress`, at `https://<your-storage-account>.table.core.windows.net`. Rows and columns match `fikafinans.db`'s `IsinProgress` table.
+
+The planned table `NavSyncSnapshot`, in the same account, holds what the NAV check timer last read from YieldRaccoon. The NAV Sync page reads it instead of calling YR. WPF has no such table. See [pipeline-data.md](./pipeline-data.md#the-nav-sync-snapshot--navsyncsnapshot).
 
 Access is keyless: there's no storage key or connection string anywhere.
 In Azure the Function App signs in with its managed identity, which needs the **Storage Table Data Contributor** role on the storage account.
@@ -115,7 +118,7 @@ Each host fixes its backends as constants: WPF in `App.xaml.cs`, the Function Ap
 | Backend | WPF | Function App |
 | --- | --- | --- |
 | `PipelineStore`: pipeline tables | `Sqlite`: `fikafinans.db` | `AzureDataTables`: table `IsinProgress` |
-| `YieldRaccoonSource`: fund and NAV data | `Sqlite`: YieldRaccoon's database | `Backend`: HTTP, `GET /api/fund-nav/latest` |
+| `YieldRaccoonSource`: fund and NAV data | `Sqlite`: YieldRaccoon's database | `Backend`: HTTP, `GET /api/fund-nav/latest`. Planned: only the NAV check timer calls it, everything else reads `NavSyncSnapshot` |
 | `YieldRaccoonBackendCaller`: who calls the backend | `User`: the signed-in user | `App`: the managed identity |
 | `MessageBus`: signals | `Rx`: in process, nothing stored | `QueueStorage`: not built |
 

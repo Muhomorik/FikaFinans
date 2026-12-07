@@ -9,7 +9,9 @@ fund's step 8 record, step 10 every fund's step 9 record.
 ## At a glance
 
 Three tables. One row per fund carries the whole per-fund chain; one row
-per week carries the macro context; the NAV mirror feeds step 1.
+per week carries the macro context; the NAV mirror feeds step 1. In the
+cloud a fourth, `NavSyncSnapshot`, sits in front of the chain: it holds
+what the NAV check timer last read from YieldRaccoon.
 
 ```mermaid
 flowchart LR
@@ -64,6 +66,7 @@ cloud host.
 | `IsinProgress` | `isin-progress` | the ISIN | steps 1–10 | steps 2–8 by run id; steps 9 and 10, every row | row lives forever; step columns latest-only |
 | `MacroContexts` | `macro-contexts` | the weekly summary's `runId` | step 3, on a miss | steps 3, 5, 6; step 3's tab | outlives every run |
 | `NavSnapshots` | `nav/{isin}` | the trading date, round-trip ISO 8601 | step 1, as a delta | step 1 | append-only |
+| `NavSyncSnapshot` | `nav-sync-snapshot` | the ISIN | NAV check timer, cloud only | NAV change detection, NAV Sync page | replaced on every check |
 
 ```mermaid
 erDiagram
@@ -312,6 +315,30 @@ mirror already holds and computes the buckets and snapshot from the
 series. No later step reads it — they read the buckets on the record.
 See [01-dataloader.md](./01-dataloader.md).
 
+## The NAV Sync snapshot — `NavSyncSnapshot`
+
+Cloud only. It's the NAV check timer's copy of YieldRaccoon's latest NAV date per fund, so
+the NAV Sync page and change detection never call YR themselves: YR pauses on F1 and takes
+about 60 s to wake. One row per fund, replaced on every check. Rows for funds YR no
+longer lists are deleted. Decision and flow:
+[backend-nav-sync-plan.md](./backend-nav-sync-plan.md) §"NAV Sync Snapshot".
+
+| Column | Type | Holds |
+| --- | --- | --- |
+| `PartitionKey` | string | `nav-sync-snapshot` |
+| `RowKey` | string | the ISIN |
+| `Name` | string | the fund's name, as YR has it |
+| `CompanyName` | string | the fund company; the company filter matches on it |
+| `NavDate` | datetime | YR's latest trading date for the fund |
+| `CheckedAt` | datetime | when the timer read YR; the same on every row of one check |
+
+| Writer | Reader | Through |
+| --- | --- | --- |
+| NAV check timer, after a successful YR read | `NavChangeDetector` (timer's detect, page's describe) | `INavSyncSnapshotStore`; the detector reads it as `NavSyncSnapshotProvider` |
+
+Not the same as `NavSnapshots`: that one holds NAV *values* per trading date for step 1;
+this one holds only the *latest date* per fund.
+
 ## Step 10 — reads across every row
 
 Built locally. Step 10 runs outside the per-fund chain — after each
@@ -365,7 +392,8 @@ Registered in `NavSyncModule`, which both hosts load: WPF through
 | Interface | Keyed by | WPF | Function App |
 | --- | --- | --- | --- |
 | `IIsinProgressRepository`: the `IsinProgress` row | `PipelineStore` | `SqliteIsinProgressRepository`: built | `AzureDataTablesIsinProgressRepository`: **stub**, reads return nothing, writes throw |
-| `ILatestNavProvider`: each fund's latest NAV date | `YieldRaccoonSource` | `YieldRaccoonSqliteNavProvider`: built | `YieldRaccoonBackendNavProvider`: built, `GET /api/fund-nav/latest` with an Entra token |
+| `ILatestNavProvider`: each fund's latest NAV date | `YieldRaccoonSource` | `YieldRaccoonSqliteNavProvider`: built | `NavSyncSnapshotProvider`: **planned**, reads `NavSyncSnapshot`. `YieldRaccoonBackendNavProvider` (built, `GET /api/fund-nav/latest` with an Entra token) is then called only by the NAV check timer |
+| `INavSyncSnapshotStore`: the `NavSyncSnapshot` rows | `PipelineStore` | — | `AzureDataTablesNavSyncSnapshotStore`: **planned** |
 | `INavSignalPublisher`: raises a fund's signal | `MessageBus` | `LocalRxNavSignalBus`: built; also the `INavSignalSource` | `QueueStorageNavSignalPublisher`: **stub**, throws |
 
 ### Configuration each `YieldRaccoonSource` gets

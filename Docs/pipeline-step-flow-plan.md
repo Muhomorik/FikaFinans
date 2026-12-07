@@ -544,7 +544,7 @@ step's output lands.
 
 | Concern | Phase 1 (this doc) | Phase 2 ([backend-nav-sync-plan.md](./backend-nav-sync-plan.md)) |
 | --- | --- | --- |
-| Source of work | `Observable<Isin>` materialised in-process | `pipeline-start` queue, written by YR |
+| Source of work | `Observable<Isin>` materialised in-process | `pipeline-start` queue, written by the NAV check timer after it reads YR |
 | Step → step transport | next Rx operator in the chain | `step{N}-done` queue per boundary |
 | Concurrency cap | `Merge(maxConcurrent: N)` in code | Function host `maxConcurrentCalls` |
 | Per-step persistence | per-ISIN row columns (already cloud-shaped) | same per-ISIN row columns |

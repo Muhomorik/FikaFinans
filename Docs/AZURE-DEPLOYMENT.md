@@ -171,8 +171,11 @@ isn't waiting for the real trigger.
 | Table | Purpose |
 | --- | --- |
 | `IsinProgress` | Per-fund pipeline state, same rows and columns as `fikafinans.db`'s `IsinProgress` table |
+| `NavSyncSnapshot` (planned) | The NAV check timer's copy of YR's latest NAV date per fund. The NAV Sync page reads it, so YR (F1, ~60 s cold start) is called only by the timer |
 
-Only `IsinProgress` is in Azure so far. See [data-locations.md](data-locations.md#function-app).
+Only `IsinProgress` is in Azure so far. The code does not create tables, so make each one by hand:
+storage account → **Data storage → Tables → + Table**. See [data-locations.md](data-locations.md#function-app) and
+[pipeline-data.md](pipeline-data.md#the-nav-sync-snapshot--navsyncsnapshot).
 
 ## Function App (FikaFinans.FunctionApp)
 
