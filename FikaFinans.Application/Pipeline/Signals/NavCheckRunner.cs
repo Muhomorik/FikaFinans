@@ -18,7 +18,7 @@ namespace FikaFinans.Application.Pipeline.Signals;
 /// <c>ConfigureAwait(false)</c>.
 /// </para>
 /// </remarks>
-public sealed class NavCheckRunner
+public sealed class NavCheckRunner : INavCheckRunner
 {
     private readonly ILatestNavProvider _yieldRaccoon;
     private readonly INavSyncSnapshotStore _snapshot;
@@ -45,9 +45,7 @@ public sealed class NavCheckRunner
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    /// <summary>Run one check.</summary>
-    /// <param name="ct">Cancels the read, the save and the publish.</param>
-    /// <returns>The signals published; empty when nothing changed or YR listed no funds.</returns>
+    /// <inheritdoc />
     public async Task<IReadOnlyList<NavChangeSignal>> RunAsync(CancellationToken ct = default)
     {
         var funds = await _yieldRaccoon.GetLatestNavDatesAsync(ct).ConfigureAwait(false);

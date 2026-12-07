@@ -315,7 +315,7 @@ public sealed class NavSyncModuleTests
             detection: NavDetectionSource.NavSyncSnapshot, overrides: sources.Register);
 
         // Act
-        await container.Resolve<NavCheckRunner>().RunAsync();
+        await container.Resolve<INavCheckRunner>().RunAsync();
 
         // Assert — YR is read once, by the runner; the detector then reads the snapshot.
         sources.YieldRaccoon.Verify(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>()), Times.Once);

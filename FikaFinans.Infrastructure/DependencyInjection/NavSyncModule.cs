@@ -175,7 +175,7 @@ public sealed class NavSyncModule(
                 detector: ctx.Resolve<INavChangeDetector>(),
                 clock: ctx.Resolve<TimeProvider>(),
                 logger: LogManager.GetLogger(nameof(NavCheckRunner))))
-            .AsSelf()
+            .As<INavCheckRunner>()
             .SingleInstance();
     }
 }

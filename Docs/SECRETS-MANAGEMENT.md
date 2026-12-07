@@ -59,6 +59,7 @@ Set in Azure Portal → Function App → **Environment variables**, or locally i
 | `AzureWebJobsStorage` | Storage for the Functions runtime (`UseDevelopmentStorage=true` locally) | Yes — set by Azure at creation |
 | `AzureTables__ServiceUri` | Table endpoint for Managed Identity auth: `https://<your-storage-account>.table.core.windows.net` | No — just a URL |
 | `NavSync__CompanyFilter` | Company filter for NAV Sync (empty = all companies) | No |
+| `NavSync__CheckSchedule` | When the `NavCheck` timer reads YieldRaccoon: NCRONTAB in UTC, e.g. `0 30 6 * * *`; pick a time when YR is already awake | No |
 | `YieldRaccoon__Backend__BaseUrl` | YieldRaccoon backend URL: `https://<your-backend>` | No — just a URL |
 | `YieldRaccoon__Backend__ApiClientId` | Application (client) ID of the YieldRaccoon backend's API registration: `<api-client-id>` | No — an ID, not a secret |
 

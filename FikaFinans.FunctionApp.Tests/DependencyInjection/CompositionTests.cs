@@ -82,7 +82,7 @@ public sealed class CompositionTests
             Assert.That(_provider.GetRequiredService<IIsinProgressRepository>(), Is.InstanceOf<AzureDataTablesIsinProgressRepository>());
             Assert.That(_provider.GetRequiredService<INavSignalPublisher>(), Is.InstanceOf<QueueStorageNavSignalPublisher>());
             Assert.That(_provider.GetRequiredService<INavSyncSnapshotStore>(), Is.InstanceOf<AzureDataTablesNavSyncSnapshotStore>());
-            Assert.That(_provider.GetRequiredService<NavCheckRunner>(), Is.Not.Null);
+            Assert.That(_provider.GetRequiredService<INavCheckRunner>(), Is.Not.Null);
         });
     }
 

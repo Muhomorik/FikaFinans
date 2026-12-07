@@ -97,7 +97,7 @@ The Function App reads settings from **App Settings** in Azure, or `local.settin
 | `YieldRaccoon__Backend__BaseUrl` | `yieldraccoon.json` → `backend.baseUrl` | the backend source reports "not set" |
 | `YieldRaccoon__Backend__ApiClientId` | `yieldraccoon.json` → `backend.apiClientId` | no token scope: every backend read fails with "API client ID is not set" |
 | `AzureTables__ServiceUri` | none, WPF keeps its pipeline tables in `fikafinans.db` | the first pipeline-table read fails with an error naming this setting |
-| `NavSync__CheckSchedule` (planned) | none, WPF checks when you press the button | the NAV check timer can't start. NCRONTAB in **UTC**, e.g. `0 30 6 * * *`; set it to when YR is already awake |
+| `NavSync__CheckSchedule` | none, WPF checks when you press the button | the `NavCheck` timer has no schedule and doesn't run. NCRONTAB in **UTC**, e.g. `0 30 6 * * *`; set it to when YR is already awake |
 
 The Function App signs in to the YieldRaccoon backend with its managed identity, so it needs neither a tenant ID nor a client app ID. See [yieldraccoon-backend-auth.md](./yieldraccoon-backend-auth.md).
 
