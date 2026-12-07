@@ -137,6 +137,143 @@ public sealed class AzureDataTablesNavSyncSnapshotStoreTests
     }
 
     [Test]
+    public async Task SaveAsync_NewFunds_AreReadBackWithTheCheckTime()
+    {
+        // Arrange
+        var funds = new[]
+        {
+            new FundNavInfo("LU0000000001", June5, "Schroder", "Fund One"),
+            new FundNavInfo("LU0000000002", June4, "Länsförsäkringar", "Fund Two"),
+        };
+
+        // Act
+        await _sut.SaveAsync(funds, CheckedAt);
+        var result = await _sut.GetAsync();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.CheckedAt, Is.EqualTo(CheckedAt));
+            Assert.That(result.Funds, Is.EquivalentTo(funds));
+        });
+    }
+
+    [Test]
+    public async Task SaveAsync_FundAlreadySaved_ReplacesItsRow()
+    {
+        // Arrange
+        var laterCheck = CheckedAt.AddDays(1);
+        await AddRowAsync("LU0000000001", June4, "Schroder", "Old Name");
+
+        // Act
+        await _sut.SaveAsync([new FundNavInfo("LU0000000001", June5, "Schroder", "New Name")], laterCheck);
+        var result = await _sut.GetAsync();
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.CheckedAt, Is.EqualTo(laterCheck));
+            Assert.That(result.Funds, Is.EqualTo(new[] { new FundNavInfo("LU0000000001", June5, "Schroder", "New Name") }));
+        });
+    }
+
+    [Test]
+    public async Task SaveAsync_FundNoLongerListed_DeletesItsRow()
+    {
+        // Arrange
+        await AddRowAsync("LU0000000001", June4, "Schroder", "Stays");
+        await AddRowAsync("LU0000000002", June4, "Schroder", "Gone from YR");
+
+        // Act
+        await _sut.SaveAsync([new FundNavInfo("LU0000000001", June5, "Schroder", "Stays")], CheckedAt);
+        var result = await _sut.GetAsync();
+
+        // Assert
+        Assert.That(result.Funds.Select(f => f.Isin.Value), Is.EqualTo(new[] { "LU0000000001" }));
+    }
+
+    [Test]
+    public async Task SaveAsync_MoreFundsThanOneTransactionHolds_SavesThemAll()
+    {
+        // Arrange — 250 rows: three transactions of at most 100.
+        var funds = Enumerable.Range(1, 250)
+            .Select(i => new FundNavInfo($"LU{i:0000000000}", June5, "Schroder", $"Fund {i}"))
+            .ToList();
+
+        // Act
+        await _sut.SaveAsync(funds, CheckedAt);
+        var result = await _sut.GetAsync();
+
+        // Assert
+        Assert.That(result.Funds, Has.Count.EqualTo(250));
+    }
+
+    [Test]
+    public async Task SaveAsync_ManyFundsNoLongerListed_DeletesThemAll()
+    {
+        // Arrange — 150 saved funds disappear: more deletes than one transaction holds.
+        var old = Enumerable.Range(1, 150)
+            .Select(i => new FundNavInfo($"LU{i:0000000000}", June4, "Schroder", $"Fund {i}"))
+            .ToList();
+        await _sut.SaveAsync(old, CheckedAt);
+
+        // Act
+        await _sut.SaveAsync([new FundNavInfo("SE0000000001", June5, "Schroder", "Only one")], CheckedAt);
+        var result = await _sut.GetAsync();
+
+        // Assert
+        Assert.That(result.Funds.Select(f => f.Isin.Value), Is.EqualTo(new[] { "SE0000000001" }));
+    }
+
+    [Test]
+    public async Task SaveAsync_NoFunds_EmptiesTheSnapshot()
+    {
+        // Arrange
+        await AddRowAsync("LU0000000001", June4, "Schroder", "Fund One");
+
+        // Act
+        await _sut.SaveAsync([], CheckedAt);
+        var result = await _sut.GetAsync();
+
+        // Assert
+        Assert.That(result, Is.EqualTo(NavSyncSnapshot.Empty));
+    }
+
+    [Test]
+    public async Task SaveAsync_DuplicateIsin_ThrowsAndWritesNothing()
+    {
+        // Arrange
+        await AddRowAsync("LU0000000001", June4, "Schroder", "Fund One");
+        var funds = new[]
+        {
+            new FundNavInfo("LU0000000002", June5, "Schroder", "Twice"),
+            new FundNavInfo("lu0000000002", June5, "Schroder", "Twice"),
+        };
+
+        // Act
+        var act = () => _sut.SaveAsync(funds, CheckedAt);
+
+        // Assert
+        Assert.That(async () => await act(), Throws.ArgumentException);
+        var result = await _sut.GetAsync();
+        Assert.That(result.Funds.Select(f => f.Isin.Value), Is.EqualTo(new[] { "LU0000000001" }));
+    }
+
+    [Test]
+    public async Task SaveAsync_RowInAnotherPartition_IsLeftAlone()
+    {
+        // Arrange
+        await _table.AddEntityAsync(new AzureRow("something-else", "LU0000000009") { ["NavDate"] = June5 });
+
+        // Act
+        await _sut.SaveAsync([new FundNavInfo("LU0000000001", June5, "Schroder", "Fund One")], CheckedAt);
+
+        // Assert
+        var other = await _table.GetEntityIfExistsAsync<AzureRow>("something-else", "LU0000000009");
+        Assert.That(other.HasValue, Is.True);
+    }
+
+    [Test]
     public async Task GetLatestNavDatesAsync_NoCheckYet_ReturnsEmpty()
     {
         // Act

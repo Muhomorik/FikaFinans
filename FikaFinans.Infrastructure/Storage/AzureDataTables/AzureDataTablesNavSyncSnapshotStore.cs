@@ -1,7 +1,9 @@
+using Azure;
 using Azure.Data.Tables;
 
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Domain.Identifiers;
+using FikaFinans.Infrastructure.Storage.Sqlite;
 
 using NLog;
 
@@ -47,9 +49,7 @@ public sealed class AzureDataTablesNavSyncSnapshotStore : INavSyncSnapshotStore,
         var funds = new List<FundNavInfo>();
         DateTimeOffset? checkedAt = null;
 
-        // CreateQueryFilter escapes the value, so the key can never change the filter's meaning.
-        var filter = TableClient.CreateQueryFilter($"PartitionKey eq {Partition}");
-        await foreach (var row in _table.QueryAsync<AzureRow>(filter, cancellationToken: ct).ConfigureAwait(false))
+        await foreach (var row in _table.QueryAsync<AzureRow>(PartitionFilter, cancellationToken: ct).ConfigureAwait(false))
         {
             funds.Add(FromRow(row));
 
@@ -65,11 +65,63 @@ public sealed class AzureDataTablesNavSyncSnapshotStore : INavSyncSnapshotStore,
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Upserts first, then deletes, in transactions of up to
+    /// <see cref="TableBatchAsserts.MaxBatchSize"/> rows. Each transaction is all-or-nothing,
+    /// the whole save is not: a failure part-way leaves some rows from this check beside some
+    /// from the last, which the next check puts right.
+    /// </remarks>
+    public async Task SaveAsync(IReadOnlyList<FundNavInfo> funds, DateTimeOffset checkedAt, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(funds);
+
+        // Checked before anything is sent: a transaction rejects a repeated RowKey anyway,
+        // but only after earlier transactions have already been written.
+        var duplicates = funds.GroupBy(f => f.Isin.Value).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        if (duplicates.Count > 0)
+            throw new ArgumentException(
+                $"Each ISIN may appear once in a NAV Sync snapshot; repeated: {string.Join(", ", duplicates)}.",
+                nameof(funds));
+
+        var listed = funds.Select(f => f.Isin.Value).ToHashSet(StringComparer.Ordinal);
+        var stale = new List<string>();
+        await foreach (var row in _table
+                           .QueryAsync<AzureRow>(PartitionFilter, select: ["RowKey"], cancellationToken: ct)
+                           .ConfigureAwait(false))
+        {
+            if (!listed.Contains(row.RowKey))
+                stale.Add(row.RowKey);
+        }
+
+        var actions = funds
+            .Select(f => new TableTransactionAction(TableTransactionActionType.UpsertReplace, ToRow(f, checkedAt)))
+            .Concat(stale.Select(isin =>
+                new TableTransactionAction(TableTransactionActionType.Delete, new AzureRow(Partition, isin), ETag.All)));
+
+        // Azure rejects an empty transaction; Chunk yields none for no actions.
+        foreach (var batch in actions.Chunk(TableBatchAsserts.MaxBatchSize))
+            await _table.SubmitTransactionAsync(batch, ct).ConfigureAwait(false);
+
+        _logger.Trace("NavSyncSnapshot saved — {0} fund(s), {1} deleted, checked at {2}", funds.Count, stale.Count, checkedAt);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<FundNavInfo>> GetLatestNavDatesAsync(CancellationToken ct = default)
     {
         var snapshot = await GetAsync(ct).ConfigureAwait(false);
         return snapshot.Funds;
     }
+
+    // CreateQueryFilter escapes the value, so the key can never change the filter's meaning.
+    private static readonly string PartitionFilter = TableClient.CreateQueryFilter($"PartitionKey eq {Partition}");
+
+    private static AzureRow ToRow(FundNavInfo f, DateTimeOffset checkedAt) => new(Partition, f.Isin.Value)
+    {
+        [NameColumn] = f.Name,
+        [CompanyNameColumn] = f.CompanyName,
+        [NavDateColumn] = f.NavDate,
+        [CheckedAtColumn] = checkedAt,
+    };
 
     private static FundNavInfo FromRow(AzureRow r) => new(
         new Isin(r.RowKey),

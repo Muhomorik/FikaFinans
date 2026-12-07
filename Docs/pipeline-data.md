@@ -393,7 +393,7 @@ Registered in `NavSyncModule`, which both hosts load: WPF through
 | --- | --- | --- | --- |
 | `IIsinProgressRepository`: the `IsinProgress` row | `PipelineStore` | `SqliteIsinProgressRepository`: built | `AzureDataTablesIsinProgressRepository`: **stub**, reads return nothing, writes throw |
 | `ILatestNavProvider`: each fund's latest NAV date | `YieldRaccoonSource` | `YieldRaccoonSqliteNavProvider`: built | `AzureDataTablesNavSyncSnapshotStore`: built, reads `NavSyncSnapshot`; not wired yet. `YieldRaccoonBackendNavProvider` (built, `GET /api/fund-nav/latest` with an Entra token) is then called only by the NAV check timer |
-| `INavSyncSnapshotStore`: the `NavSyncSnapshot` rows | `PipelineStore` | — | `AzureDataTablesNavSyncSnapshotStore`: read built, save planned |
+| `INavSyncSnapshotStore`: the `NavSyncSnapshot` rows | `PipelineStore` | — | `AzureDataTablesNavSyncSnapshotStore`: built, not wired yet |
 | `INavSignalPublisher`: raises a fund's signal | `MessageBus` | `LocalRxNavSignalBus`: built; also the `INavSignalSource` | `QueueStorageNavSignalPublisher`: **stub**, throws |
 
 ### Configuration each `YieldRaccoonSource` gets
