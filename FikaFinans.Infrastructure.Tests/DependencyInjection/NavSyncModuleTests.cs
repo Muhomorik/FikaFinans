@@ -246,6 +246,7 @@ public sealed class NavSyncModuleTests
         {
             YieldRaccoon.Setup(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
             Snapshot.Setup(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+            Snapshot.Setup(x => x.GetAsync(It.IsAny<CancellationToken>())).ReturnsAsync(NavSyncSnapshot.Empty);
             Progress
                 .Setup(x => x.QueryPartitionAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync([]);
@@ -325,5 +326,43 @@ public sealed class NavSyncModuleTests
                 It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
             Times.Once);
         sources.Snapshot.Verify(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task Load_SnapshotDetection_OverviewCarriesTheSnapshotsCheckTime()
+    {
+        // Arrange
+        var sources = new Sources();
+        var checkedAt = new DateTimeOffset(2026, 12, 7, 6, 30, 0, TimeSpan.Zero);
+        sources.Snapshot
+            .Setup(x => x.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new NavSyncSnapshot(checkedAt, []));
+        var container = Build(
+            PipelineStore.AzureDataTables, YieldRaccoonSource.Backend, MessageBus.QueueStorage,
+            detection: NavDetectionSource.NavSyncSnapshot, overrides: sources.Register);
+
+        // Act
+        var overview = await container.Resolve<INavSyncOverviewQuery>().GetAsync();
+
+        // Assert
+        Assert.That(overview.NavCheckedAt, Is.EqualTo(checkedAt));
+    }
+
+    [Test]
+    public async Task Load_YieldRaccoonDetection_OverviewIsCheckedNowAndNeverAsksTheSnapshot()
+    {
+        // Arrange
+        var sources = new Sources();
+        var container = Build(
+            PipelineStore.Sqlite, YieldRaccoonSource.Sqlite, MessageBus.Rx,
+            detection: NavDetectionSource.YieldRaccoon, overrides: sources.Register);
+        var before = DateTimeOffset.UtcNow;
+
+        // Act
+        var overview = await container.Resolve<INavSyncOverviewQuery>().GetAsync();
+
+        // Assert — a live read: YR was checked just now.
+        Assert.That(overview.NavCheckedAt, Is.GreaterThanOrEqualTo(before));
+        sources.Snapshot.Verify(x => x.GetAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

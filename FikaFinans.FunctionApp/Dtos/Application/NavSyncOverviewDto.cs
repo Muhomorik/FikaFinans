@@ -14,13 +14,16 @@ namespace FikaFinans.FunctionApp.Dtos.Application;
 /// <param name="Counts">How many funds sit in each filter group.</param>
 /// <param name="Steps">The eight per-fund pipeline steps, in order. Each fund's <c>Steps</c> lines up with these.</param>
 /// <param name="Funds">One row per fund, in the detector's order.</param>
+/// <param name="NavCheckedAt">When the NAV check timer last read YieldRaccoon (UTC), or <c>null</c>
+/// before the first check. The page shows it, as <see cref="ReadAt"/> only says when this answer was built.</param>
 [DebuggerDisplay("{Counts.Total} fund(s) @ {ReadAt,nq}")]
 public sealed record NavSyncOverviewDto(
     DateTimeOffset ReadAt,
     string? Company,
     NavSyncCountsDto Counts,
     IReadOnlyList<NavSyncStepDto> Steps,
-    IReadOnlyList<NavSyncFundDto> Funds)
+    IReadOnlyList<NavSyncFundDto> Funds,
+    DateTimeOffset? NavCheckedAt)
 {
     // The per-fund steps the web page shows: Data loader to Recommender. Steps 9 and 10 work on the whole universe.
     private static readonly IReadOnlyList<NavSyncStepDto> FundSteps =
@@ -45,7 +48,8 @@ public sealed record NavSyncOverviewDto(
             overview.CompanyFilter,
             new NavSyncCountsDto(overview.Total, overview.WillRaise, overview.InRun, overview.UpToDate),
             FundSteps,
-            overview.Funds.Select(FromFund).ToList());
+            overview.Funds.Select(FromFund).ToList(),
+            overview.NavCheckedAt);
     }
 
     private static NavSyncFundDto FromFund(NavSyncOverviewFund fund) =>

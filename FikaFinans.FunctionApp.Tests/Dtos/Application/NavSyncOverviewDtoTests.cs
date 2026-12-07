@@ -162,7 +162,31 @@ public sealed class NavSyncOverviewDtoTests
             "{\"number\":5,\"name\":\"Macro aligner\"},{\"number\":6,\"name\":\"Catalyst tagger\"}," +
             "{\"number\":7,\"name\":\"Thesis validator\"},{\"number\":8,\"name\":\"Recommender\"}]," +
             "\"funds\":[{\"isin\":\"LU0240877869\",\"name\":\"Fund LU0240877869\",\"companyName\":\"Schroder\"," +
-            "\"latestNavDate\":\"2026-11-27\",\"lastAnalysedNavDate\":null,\"status\":\"new\",\"steps\":null}]}";
+            "\"latestNavDate\":\"2026-11-27\",\"lastAnalysedNavDate\":null,\"status\":\"new\",\"steps\":null}],\"navCheckedAt\":null}";
         Assert.That(json, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void FromOverview_CheckedOverview_CopiesNavCheckedAt()
+    {
+        // Arrange
+        var checkedAt = new DateTimeOffset(2026, 12, 3, 6, 30, 0, TimeSpan.Zero);
+
+        // Act
+        var dto = NavSyncOverviewDto.FromOverview(new NavSyncOverview(ReadAt, "Schroder", [], checkedAt));
+
+        // Assert
+        Assert.That(dto.NavCheckedAt, Is.EqualTo(checkedAt));
+    }
+
+    [Test]
+    public void FromOverview_NoCheckYet_NavCheckedAtIsNullOnTheWire()
+    {
+        // Act
+        var dto = NavSyncOverviewDto.FromOverview(Overview());
+        var json = JsonSerializer.Serialize(dto, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+        // Assert — the frontend reads null as "no YR check yet".
+        Assert.That(json, Does.Contain("\"navCheckedAt\":null"));
     }
 }

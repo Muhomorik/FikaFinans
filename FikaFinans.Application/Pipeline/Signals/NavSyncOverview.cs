@@ -9,11 +9,14 @@ namespace FikaFinans.Application.Pipeline.Signals;
 /// <param name="ReadAt">When the funds were read.</param>
 /// <param name="CompanyFilter">The company filter in force, or null when every company is read.</param>
 /// <param name="Funds">One entry per candidate fund, in the detector's order.</param>
+/// <param name="NavCheckedAt">When YieldRaccoon was read for these funds: now for a live read, the
+/// NAV check timer's time for the saved snapshot, null when no check has run yet.</param>
 [DebuggerDisplay("{Total} funds, {WillRaise} will raise")]
 public sealed record NavSyncOverview(
     DateTimeOffset ReadAt,
     string? CompanyFilter,
-    IReadOnlyList<NavSyncOverviewFund> Funds)
+    IReadOnlyList<NavSyncOverviewFund> Funds,
+    DateTimeOffset? NavCheckedAt = null)
 {
     /// <summary>Every candidate fund.</summary>
     public int Total => Funds.Count;

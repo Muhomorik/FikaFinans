@@ -219,6 +219,7 @@ public sealed class CompositionTests
         yieldRaccoon.Setup(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         var snapshot = new Mock<INavSyncSnapshotStore>();
         snapshot.Setup(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        snapshot.Setup(x => x.GetAsync(It.IsAny<CancellationToken>())).ReturnsAsync(NavSyncSnapshot.Empty);
         var emptyStore = new Mock<IIsinProgressRepository>();
         emptyStore
             .Setup(x => x.QueryPartitionAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -254,6 +255,7 @@ public sealed class CompositionTests
             Assert.That(dto.Company, Is.EqualTo("Schroder"));
             Assert.That(dto.Funds, Is.Empty);
             Assert.That(dto.Counts.Total, Is.Zero);
+            Assert.That(dto.NavCheckedAt, Is.Null);
         });
     }
 

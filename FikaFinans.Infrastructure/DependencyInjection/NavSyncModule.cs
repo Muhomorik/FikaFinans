@@ -161,8 +161,17 @@ public sealed class NavSyncModule(
             .As<INavChangeDetector>()
             .SingleInstance();
 
+        // When YR was read, for the page: now for a live read, the timer's time for the snapshot.
+        builder.Register(ctx => new LiveNavCheckTime(ctx.Resolve<TimeProvider>()))
+            .Keyed<INavCheckTime>(NavDetectionSource.YieldRaccoon)
+            .SingleInstance();
+        builder.Register(ctx => new SnapshotNavCheckTime(ctx.Resolve<INavSyncSnapshotStore>()))
+            .Keyed<INavCheckTime>(NavDetectionSource.NavSyncSnapshot)
+            .SingleInstance();
+
         builder.Register(ctx => new NavSyncOverviewQuery(
                 ctx.Resolve<INavChangeDetector>(),
+                ctx.ResolveKeyed<INavCheckTime>(detection),
                 ctx.Resolve<NavSyncOptions>(),
                 ctx.Resolve<TimeProvider>()))
             .As<INavSyncOverviewQuery>()

@@ -16,6 +16,7 @@ public sealed class NavSyncOverviewQueryTests
 
     private IFixture _fixture = null!;
     private Mock<INavChangeDetector> _detector = null!;
+    private Mock<INavCheckTime> _checkTime = null!;
     private FakeTimeProvider _clock = null!;
 
     [SetUp]
@@ -23,6 +24,7 @@ public sealed class NavSyncOverviewQueryTests
     {
         _fixture = new Fixture().Customize(new AutoMoqCustomization());
         _detector = _fixture.Freeze<Mock<INavChangeDetector>>();
+        _checkTime = _fixture.Freeze<Mock<INavCheckTime>>();
         _clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 3, 8, 4, 0, TimeSpan.Zero));
         _fixture.Inject<TimeProvider>(_clock);
         _fixture.Inject(new NavSyncOptions { CompanyFilter = "Schroder" });
@@ -178,5 +180,32 @@ public sealed class NavSyncOverviewQueryTests
 
         // Assert
         _detector.Verify(x => x.DescribeAsync(cts.Token), Times.Once);
+    }
+
+    [Test]
+    public async Task GetAsync_YieldRaccoonChecked_StampsTheCheckTime()
+    {
+        // Arrange
+        var checkedAt = new DateTimeOffset(2026, 12, 3, 6, 30, 0, TimeSpan.Zero);
+        _checkTime.Setup(x => x.GetCheckedAtAsync(It.IsAny<CancellationToken>())).ReturnsAsync(checkedAt);
+
+        // Act
+        var overview = await CreateSut().GetAsync();
+
+        // Assert
+        Assert.That(overview.NavCheckedAt, Is.EqualTo(checkedAt));
+    }
+
+    [Test]
+    public async Task GetAsync_NoCheckYet_LeavesCheckTimeNull()
+    {
+        // Arrange
+        _checkTime.Setup(x => x.GetCheckedAtAsync(It.IsAny<CancellationToken>())).ReturnsAsync((DateTimeOffset?)null);
+
+        // Act
+        var overview = await CreateSut().GetAsync();
+
+        // Assert
+        Assert.That(overview.NavCheckedAt, Is.Null);
     }
 }
