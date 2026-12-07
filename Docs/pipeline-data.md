@@ -334,7 +334,7 @@ longer lists are deleted. Decision and flow:
 
 | Writer | Reader | Through |
 | --- | --- | --- |
-| NAV check timer, after a successful YR read | `NavChangeDetector` (timer's detect, page's describe) | `INavSyncSnapshotStore`; the detector reads it as `NavSyncSnapshotProvider` |
+| NAV check timer, after a successful YR read | `NavChangeDetector` (timer's detect, page's describe) | `INavSyncSnapshotStore`; the same class is the detector's `ILatestNavProvider` |
 
 Not the same as `NavSnapshots`: that one holds NAV *values* per trading date for step 1;
 this one holds only the *latest date* per fund.
@@ -392,8 +392,8 @@ Registered in `NavSyncModule`, which both hosts load: WPF through
 | Interface | Keyed by | WPF | Function App |
 | --- | --- | --- | --- |
 | `IIsinProgressRepository`: the `IsinProgress` row | `PipelineStore` | `SqliteIsinProgressRepository`: built | `AzureDataTablesIsinProgressRepository`: **stub**, reads return nothing, writes throw |
-| `ILatestNavProvider`: each fund's latest NAV date | `YieldRaccoonSource` | `YieldRaccoonSqliteNavProvider`: built | `NavSyncSnapshotProvider`: **planned**, reads `NavSyncSnapshot`. `YieldRaccoonBackendNavProvider` (built, `GET /api/fund-nav/latest` with an Entra token) is then called only by the NAV check timer |
-| `INavSyncSnapshotStore`: the `NavSyncSnapshot` rows | `PipelineStore` | — | `AzureDataTablesNavSyncSnapshotStore`: **planned** |
+| `ILatestNavProvider`: each fund's latest NAV date | `YieldRaccoonSource` | `YieldRaccoonSqliteNavProvider`: built | `AzureDataTablesNavSyncSnapshotStore`: built, reads `NavSyncSnapshot`; not wired yet. `YieldRaccoonBackendNavProvider` (built, `GET /api/fund-nav/latest` with an Entra token) is then called only by the NAV check timer |
+| `INavSyncSnapshotStore`: the `NavSyncSnapshot` rows | `PipelineStore` | — | `AzureDataTablesNavSyncSnapshotStore`: read built, save planned |
 | `INavSignalPublisher`: raises a fund's signal | `MessageBus` | `LocalRxNavSignalBus`: built; also the `INavSignalSource` | `QueueStorageNavSignalPublisher`: **stub**, throws |
 
 ### Configuration each `YieldRaccoonSource` gets

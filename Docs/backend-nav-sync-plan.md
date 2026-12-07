@@ -330,7 +330,7 @@ flowchart LR
   timer["NAV check timer<br/>NavSync__CheckSchedule"] -->|"GET /api/fund-nav/latest<br/>the only YR call"| yr["YieldRaccoon backend"]
   timer -->|"save list + checkedAt"| snap[("NavSyncSnapshot")]
   timer -->|"detect + publish<br/>new or changed funds"| q[("pipeline-start")]
-  snap --> det["NavChangeDetector<br/>via NavSyncSnapshotProvider"]
+  snap --> det["NavChangeDetector<br/>via AzureDataTablesNavSyncSnapshotStore"]
   prog[("IsinProgress")] --> det
   det --> timer
   page["Frontend NAV Sync page<br/>GET /api/nav-sync"] --> det
@@ -345,7 +345,7 @@ flowchart LR
    `IsinProgress.LatestProcessedNavDate` and sends each new or changed
    fund to `pipeline-start`.
 
-The detector reads the snapshot through `NavSyncSnapshotProvider`, an
+The detector reads the snapshot through `AzureDataTablesNavSyncSnapshotStore`, which is also an
 `ILatestNavProvider`. That means the detector, `NavSyncOverviewQuery` and
 `GET /api/nav-sync` don't change; only the provider behind them does. The
 page shows the snapshot's `CheckedAt` ("YR checked at …"), so the age of
