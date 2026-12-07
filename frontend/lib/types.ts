@@ -70,6 +70,11 @@ export interface NavSyncFundDto {
 export interface NavSyncOverviewDto {
   /** When the overview was read. C# `DateTimeOffset` → ISO 8601 with offset (UTC). */
   readAt: string;
+  /**
+   * When the daily NAV check last read YieldRaccoon, ISO 8601 (UTC); `null` before the first check.
+   * The funds come from that check's saved copy, so this, not `readAt`, says how old they are.
+   */
+  navCheckedAt: string | null;
   /** The company the funds are filtered to, or `null` for all companies. */
   company: string | null;
   /** How many funds sit in each filter group. */

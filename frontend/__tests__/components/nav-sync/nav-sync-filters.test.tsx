@@ -13,7 +13,6 @@ function setup(overrides: Partial<React.ComponentProps<typeof NavSyncFilters>> =
     onGroupChange: vi.fn(),
     search: "",
     onSearchChange: vi.fn(),
-    updatedAt: null,
     ...overrides,
   };
   render(<NavSyncFilters {...props} />);
@@ -60,14 +59,35 @@ describe("NavSyncFilters", () => {
     expect(screen.getByRole("button", { name: "Waiting 3" })).toHaveAttribute("title", "New NAV, or never analysed");
   });
 
-  it("says when the overview was updated, in local time", () => {
-    setup({ updatedAt: new Date(2026, 11, 3, 8, 4).toISOString() });
+  it("says when YieldRaccoon was last checked, in local time", () => {
+    setup({ navCheckedAt: new Date(2026, 11, 3, 6, 30).toISOString() });
 
-    expect(screen.getByText("Updated 2026-12-03 08:04")).toBeInTheDocument();
+    expect(screen.getByText("YR checked 2026-12-03 06:30")).toBeInTheDocument();
   });
 
-  it("says nothing about an update when there is no real one", () => {
-    setup({ updatedAt: null });
+  it("explains the check time in its tooltip", () => {
+    setup({ navCheckedAt: new Date(2026, 11, 3, 6, 30).toISOString() });
+
+    expect(screen.getByText("YR checked 2026-12-03 06:30")).toHaveAttribute(
+      "title",
+      "When the daily NAV check last read YieldRaccoon",
+    );
+  });
+
+  it("says so when YieldRaccoon was never checked", () => {
+    setup({ navCheckedAt: null });
+
+    expect(screen.getByText("No YR check yet")).toBeInTheDocument();
+  });
+
+  it("says nothing about a check for sample data", () => {
+    setup({ navCheckedAt: undefined });
+
+    expect(screen.queryByText(/YR check/)).not.toBeInTheDocument();
+  });
+
+  it("no longer shows when the page was served", () => {
+    setup({ navCheckedAt: null });
 
     expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument();
   });

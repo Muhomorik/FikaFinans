@@ -59,7 +59,7 @@ export function NavSyncView() {
         onGroupChange={setGroup}
         search={search}
         onSearchChange={setSearch}
-        updatedAt={NAV_SYNC_IS_SAMPLE ? null : overview.readAt}
+        navCheckedAt={NAV_SYNC_IS_SAMPLE ? undefined : overview.navCheckedAt}
       />
       <NavSyncList funds={visibleFunds} steps={overview.steps} />
     </div>

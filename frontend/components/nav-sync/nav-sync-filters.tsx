@@ -8,8 +8,11 @@ interface NavSyncFiltersProps {
   onGroupChange: (group: NavSyncGroup | null) => void;
   search: string;
   onSearchChange: (search: string) => void;
-  /** `readAt` of the overview (ISO 8601), or `null` to show no update time (sample data has none). */
-  updatedAt: string | null;
+  /**
+   * When the daily NAV check last read YieldRaccoon (ISO 8601): `null` before the first check,
+   * `undefined` to say nothing (sample data has no real check).
+   */
+  navCheckedAt?: string | null;
 }
 
 const PILL =
@@ -17,8 +20,10 @@ const PILL =
   "border-border bg-card text-muted-foreground hover:bg-muted/50 " +
   "aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary";
 
-/** The toolbar: group pills with counts, a search box over ISIN and fund name, and when the overview was updated. */
-export function NavSyncFilters({ counts, group, onGroupChange, search, onSearchChange, updatedAt }: NavSyncFiltersProps) {
+const CHECK_HINT = "When the daily NAV check last read YieldRaccoon";
+
+/** The toolbar: group pills with counts, a search box over ISIN and fund name, and when YieldRaccoon was last checked. */
+export function NavSyncFilters({ counts, group, onGroupChange, search, onSearchChange, navCheckedAt }: NavSyncFiltersProps) {
   const pills: { group: NavSyncGroup | null; label: string; count: number; hint?: string }[] = [
     { group: null, label: "All", count: counts.total },
     { group: "waiting", label: NAV_SYNC_GROUP_META.waiting.label, count: counts.waiting, hint: NAV_SYNC_GROUP_META.waiting.hint },
@@ -54,8 +59,10 @@ export function NavSyncFilters({ counts, group, onGroupChange, search, onSearchC
         className="min-h-9 max-w-[280px] flex-1 basis-[200px] rounded-lg border border-input bg-card px-3 py-1.5 text-base placeholder:text-muted-foreground"
       />
 
-      {updatedAt !== null && (
-        <span className="ml-auto text-[13px] tabular-nums text-muted-foreground">{`Updated ${formatUpdatedAt(updatedAt)}`}</span>
+      {navCheckedAt !== undefined && (
+        <span title={CHECK_HINT} className="ml-auto text-[13px] tabular-nums text-muted-foreground">
+          {navCheckedAt === null ? "No YR check yet" : `YR checked ${formatUpdatedAt(navCheckedAt)}`}
+        </span>
       )}
     </div>
   );

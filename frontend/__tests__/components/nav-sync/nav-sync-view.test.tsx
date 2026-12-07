@@ -44,21 +44,30 @@ describe("NavSyncView", () => {
     expect(screen.getByText("Company:")).toBeInTheDocument();
   });
 
-  it("shows the sample-data banner, and no update time, while the data is sample data", async () => {
+  it("shows the sample-data banner, and no check time, while the data is sample data", async () => {
     render(<NavSyncView />);
     await screen.findAllByRole("row");
 
     expect(screen.getByRole("status")).toHaveTextContent("Sample data · backend not connected");
-    expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/YR check/)).not.toBeInTheDocument();
   });
 
-  it("shows the update time, and no banner, once the data is real", async () => {
+  it("shows when YieldRaccoon was checked, and no banner, once the data is real", async () => {
     flags.sample = false;
     render(<NavSyncView />);
     await screen.findAllByRole("row");
 
-    expect(screen.getByText(/^Updated \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)).toBeInTheDocument();
+    expect(screen.getByText(/^YR checked \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)).toBeInTheDocument();
     expect(screen.queryByText(/Sample data/)).not.toBeInTheDocument();
+  });
+
+  it("says YieldRaccoon was never checked when the backend has no check yet", async () => {
+    flags.sample = false;
+    loader.mockImplementation(() => Promise.resolve({ ...structuredClone(navSyncOverviewFixture), navCheckedAt: null }));
+    render(<NavSyncView />);
+    await screen.findAllByRole("row");
+
+    expect(screen.getByText("No YR check yet")).toBeInTheDocument();
   });
 
   it("narrows the list to a group when its pill is clicked", async () => {

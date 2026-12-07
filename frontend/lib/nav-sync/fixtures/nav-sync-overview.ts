@@ -23,6 +23,7 @@ function fund(isin: string, name: string, status: NavSyncStatus): NavSyncFundDto
  */
 export const navSyncOverviewFixture = {
   readAt: "2026-12-03T08:04:00+00:00",
+  navCheckedAt: "2026-12-03T06:30:00+00:00",
   company: "Schroder",
   counts: { total: 16, waiting: 3, analysing: 1, upToDate: 12 },
   steps: [
