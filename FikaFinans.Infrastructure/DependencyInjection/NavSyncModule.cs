@@ -23,12 +23,19 @@ namespace FikaFinans.Infrastructure.DependencyInjection;
 /// with <see cref="PipelineStore.AzureDataTables"/> the <see cref="AzureTablesOptions"/>; with
 /// <see cref="YieldRaccoonSource.Backend"/> the <see cref="YieldRaccoonBackendCredential"/>.
 /// Only the chosen keys are ever resolved, so the other backends' dependencies may be missing.
+/// <para>
+/// <see cref="ILatestNavProvider"/> is always YieldRaccoon itself, per <see cref="YieldRaccoonSource"/>.
+/// The detector reads what <see cref="NavDetectionSource"/> picks: YR, or the saved snapshot.
+/// <see cref="NavCheckRunner"/> needs a snapshot store, so only a host with one (Azure Data
+/// Tables) resolves it.
+/// </para>
 /// </remarks>
 public sealed class NavSyncModule(
     PipelineStore storage,
     YieldRaccoonSource yieldRaccoon,
     MessageBus messageBus,
-    YieldRaccoonBackendCaller backendCaller)
+    YieldRaccoonBackendCaller backendCaller,
+    NavDetectionSource detection)
     : Autofac.Module
 {
     protected override void Load(ContainerBuilder builder)
@@ -78,6 +85,15 @@ public sealed class NavSyncModule(
             .SingleInstance();
 
         builder.RegisterSelected<IIsinProgressRepository, PipelineStore>(storage);
+
+        // Azure only: WPF reads YR directly and keeps no snapshot, so it never resolves this.
+        builder.Register(ctx => new AzureDataTablesNavSyncSnapshotStore(
+                CreateTableClient(ctx.Resolve<AzureTablesOptions>(), AzureDataTablesNavSyncSnapshotStore.TableName),
+                LogManager.GetLogger(nameof(AzureDataTablesNavSyncSnapshotStore))))
+            .Keyed<INavSyncSnapshotStore>(PipelineStore.AzureDataTables)
+            .SingleInstance();
+
+        builder.RegisterSelected<INavSyncSnapshotStore, PipelineStore>(storage);
     }
 
     // One HttpClient for the provider's lifetime (it's a singleton). The token handler sits in
@@ -128,11 +144,17 @@ public sealed class NavSyncModule(
         builder.RegisterSelected<INavSignalPublisher, MessageBus>(messageBus);
     }
 
-    private static void RegisterUseCases(ContainerBuilder builder)
+    private void RegisterUseCases(ContainerBuilder builder)
     {
+        // What detection reads: YR itself, or the snapshot the NAV check timer saved.
+        builder.Register(ctx => ctx.Resolve<ILatestNavProvider>())
+            .Keyed<ILatestNavProvider>(NavDetectionSource.YieldRaccoon);
+        builder.Register(ctx => ctx.Resolve<INavSyncSnapshotStore>())
+            .Keyed<ILatestNavProvider>(NavDetectionSource.NavSyncSnapshot);
+
         builder.Register(ctx => new NavChangeDetector(
                 options: ctx.Resolve<NavSyncOptions>(),
-                provider: ctx.Resolve<ILatestNavProvider>(),
+                provider: ctx.ResolveKeyed<ILatestNavProvider>(detection),
                 isinProgress: ctx.Resolve<IIsinProgressRepository>(),
                 publisher: ctx.Resolve<INavSignalPublisher>(),
                 logger: LogManager.GetLogger(nameof(NavChangeDetector))))
@@ -144,6 +166,16 @@ public sealed class NavSyncModule(
                 ctx.Resolve<NavSyncOptions>(),
                 ctx.Resolve<TimeProvider>()))
             .As<INavSyncOverviewQuery>()
+            .SingleInstance();
+
+        // The only reader of YR in the Function App: it saves the snapshot everything else reads.
+        builder.Register(ctx => new NavCheckRunner(
+                yieldRaccoon: ctx.Resolve<ILatestNavProvider>(),
+                snapshot: ctx.Resolve<INavSyncSnapshotStore>(),
+                detector: ctx.Resolve<INavChangeDetector>(),
+                clock: ctx.Resolve<TimeProvider>(),
+                logger: LogManager.GetLogger(nameof(NavCheckRunner))))
+            .AsSelf()
             .SingleInstance();
     }
 }

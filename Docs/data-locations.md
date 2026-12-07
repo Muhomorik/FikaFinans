@@ -119,6 +119,7 @@ Each host fixes its backends as constants: WPF in `App.xaml.cs`, the Function Ap
 | --- | --- | --- |
 | `PipelineStore`: pipeline tables | `Sqlite`: `fikafinans.db` | `AzureDataTables`: table `IsinProgress` |
 | `YieldRaccoonSource`: fund and NAV data | `Sqlite`: YieldRaccoon's database | `Backend`: HTTP, `GET /api/fund-nav/latest`. Planned: only the NAV check timer calls it, everything else reads `NavSyncSnapshot` |
+| `NavDetectionSource`: what NAV change detection and the NAV Sync page read | `YieldRaccoon`: live, as above | `NavSyncSnapshot`: the table the NAV check timer saved |
 | `YieldRaccoonBackendCaller`: who calls the backend | `User`: the signed-in user | `App`: the managed identity |
 | `MessageBus`: signals | `Rx`: in process, nothing stored | `QueueStorage`: not built |
 

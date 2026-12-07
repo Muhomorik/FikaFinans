@@ -54,6 +54,12 @@ public partial class Program
     /// <summary>YieldRaccoon NAV data comes from the YieldRaccoon backend's HTTP API.</summary>
     public const YieldRaccoonSource YieldRaccoon = YieldRaccoonSource.Backend;
 
+    /// <summary>
+    /// NAV change detection and the NAV Sync page read the snapshot the NAV check timer saved;
+    /// only the timer calls YR, whose backend takes ~60 s to wake on F1.
+    /// </summary>
+    public const NavDetectionSource Detection = NavDetectionSource.NavSyncSnapshot;
+
     /// <summary>Pipeline signals travel over Azure Queue Storage.</summary>
     public const MessageBus Bus = MessageBus.QueueStorage;
 
@@ -67,6 +73,6 @@ public partial class Program
     public static void RegisterServices(ContainerBuilder builder, IConfiguration configuration)
     {
         builder.RegisterModule(new FunctionAppModule(configuration));
-        builder.RegisterModule(new NavSyncModule(Storage, YieldRaccoon, Bus, BackendCaller));
+        builder.RegisterModule(new NavSyncModule(Storage, YieldRaccoon, Bus, BackendCaller, Detection));
     }
 }

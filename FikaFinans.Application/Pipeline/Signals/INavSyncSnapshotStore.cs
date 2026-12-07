@@ -6,12 +6,12 @@ namespace FikaFinans.Application.Pipeline.Signals;
 /// <see cref="NavSyncSnapshot.CheckedAt"/>.
 /// </summary>
 /// <remarks>
-/// The Azure implementation is also the Function App's <see cref="ILatestNavProvider"/>, so
-/// change detection reads the saved copy instead of calling YieldRaccoon. Library code:
+/// Also an <see cref="ILatestNavProvider"/> over the saved funds, so the Function App's change
+/// detection reads the saved copy instead of calling YieldRaccoon. Library code:
 /// implementations should use <c>ConfigureAwait(false)</c> and honour cancellation at IO
 /// boundaries.
 /// </remarks>
-public interface INavSyncSnapshotStore
+public interface INavSyncSnapshotStore : ILatestNavProvider
 {
     /// <summary>Read the last saved snapshot.</summary>
     /// <param name="ct">Cancels the read.</param>

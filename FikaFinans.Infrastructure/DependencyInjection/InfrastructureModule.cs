@@ -133,7 +133,7 @@ public sealed class InfrastructureModule(PipelineStore storage, YieldRaccoonSour
         RegisterFoundryServices(builder);
         RegisterPipelineServices(builder);
         // The desktop app calls the YieldRaccoon backend as the signed-in user.
-        builder.RegisterModule(new NavSyncModule(storage, yieldRaccoon, messageBus, YieldRaccoonBackendCaller.User));
+        builder.RegisterModule(new NavSyncModule(storage, yieldRaccoon, messageBus, YieldRaccoonBackendCaller.User, NavDetectionSource.YieldRaccoon));
     }
 
     private static void RegisterSettings(ContainerBuilder builder)

@@ -371,8 +371,8 @@ The other candidate — one portfolio row per day, PartitionKey
 
 ## Backends per host — the enums
 
-Three enums pick each host's storage, YieldRaccoon source and message
-bus. They live in `FikaFinans.Infrastructure/DependencyInjection/`, one
+Four enums pick each host's storage, YieldRaccoon source, what NAV
+change detection reads, and message bus. They live in `FikaFinans.Infrastructure/DependencyInjection/`, one
 file each. Each host sets them once, as constants: WPF in `App.xaml.cs`,
 the Function App in `Program.cs`. They are Autofac keys
 (`.Keyed<T>(value)`, then `RegisterSelected<T, TKey>`), so Application
@@ -382,6 +382,7 @@ and Domain never see them.
 | --- | --- | --- | --- |
 | `PipelineStore` | where the pipeline tables live | `Sqlite`: the bank SQLite file, or EF in-memory per Settings | `AzureDataTables`: the backend's storage account |
 | `YieldRaccoonSource` | where YieldRaccoon fund and NAV data is read from, and which options are built | `Sqlite`: YieldRaccoon's SQLite file | `Backend`: the YieldRaccoon backend's HTTP API |
+| `NavDetectionSource` | what NAV change detection and the NAV Sync overview read | `YieldRaccoon`: the `YieldRaccoonSource` above, live | `NavSyncSnapshot`: the NAV check timer's saved copy; only the timer calls YR |
 | `MessageBus` | how signals travel between steps | `Rx`: in-process streams | `QueueStorage`: one queue per step boundary |
 
 ### Which type each key resolves to
@@ -392,8 +393,9 @@ Registered in `NavSyncModule`, which both hosts load: WPF through
 | Interface | Keyed by | WPF | Function App |
 | --- | --- | --- | --- |
 | `IIsinProgressRepository`: the `IsinProgress` row | `PipelineStore` | `SqliteIsinProgressRepository`: built | `AzureDataTablesIsinProgressRepository`: **stub**, reads return nothing, writes throw |
-| `ILatestNavProvider`: each fund's latest NAV date | `YieldRaccoonSource` | `YieldRaccoonSqliteNavProvider`: built | `AzureDataTablesNavSyncSnapshotStore`: built, reads `NavSyncSnapshot`; not wired yet. `YieldRaccoonBackendNavProvider` (built, `GET /api/fund-nav/latest` with an Entra token) is then called only by the NAV check timer |
-| `INavSyncSnapshotStore`: the `NavSyncSnapshot` rows | `PipelineStore` | — | `AzureDataTablesNavSyncSnapshotStore`: built, not wired yet |
+| `ILatestNavProvider`: YieldRaccoon's latest NAV date per fund | `YieldRaccoonSource` | `YieldRaccoonSqliteNavProvider`: built | `YieldRaccoonBackendNavProvider`: built, `GET /api/fund-nav/latest` with an Entra token; read only by `NavCheckRunner` |
+| `ILatestNavProvider` the detector reads | `NavDetectionSource` | the `YieldRaccoonSource` one above | the `INavSyncSnapshotStore` below |
+| `INavSyncSnapshotStore`: the `NavSyncSnapshot` rows, also an `ILatestNavProvider` | `PipelineStore` | none: WPF keeps no snapshot | `AzureDataTablesNavSyncSnapshotStore`: built |
 | `INavSignalPublisher`: raises a fund's signal | `MessageBus` | `LocalRxNavSignalBus`: built; also the `INavSignalSource` | `QueueStorageNavSignalPublisher`: **stub**, throws |
 
 ### Configuration each `YieldRaccoonSource` gets
@@ -429,7 +431,7 @@ Only WPF loads that module, so none of these has a cloud type or a key:
 | `IFundMetadataProvider`, `IFundSummaryProvider`, `IFundSnapshotProvider` | step 1's YieldRaccoon reads | `YieldRaccoonSqlite*Provider` with `YieldRaccoonDbOptions`: not keyed by `YieldRaccoonSource` |
 
 Moving a step to the cloud means giving these seams a key, as
-`NavSyncModule` does for its three.
+`NavSyncModule` does for its seams.
 
 ## Step configuration
 

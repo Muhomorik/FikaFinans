@@ -81,6 +81,8 @@ public sealed class CompositionTests
             Assert.That(_provider.GetRequiredService<ILatestNavProvider>(), Is.InstanceOf<YieldRaccoonBackendNavProvider>());
             Assert.That(_provider.GetRequiredService<IIsinProgressRepository>(), Is.InstanceOf<AzureDataTablesIsinProgressRepository>());
             Assert.That(_provider.GetRequiredService<INavSignalPublisher>(), Is.InstanceOf<QueueStorageNavSignalPublisher>());
+            Assert.That(_provider.GetRequiredService<INavSyncSnapshotStore>(), Is.InstanceOf<AzureDataTablesNavSyncSnapshotStore>());
+            Assert.That(_provider.GetRequiredService<NavCheckRunner>(), Is.Not.Null);
         });
     }
 
@@ -207,24 +209,44 @@ public sealed class CompositionTests
         Assert.That(api, Is.Not.Null);
     }
 
-    [Test]
-    public async Task RegisterServices_NavSyncApi_NoBackendUrl_ServesEmptyOverview()
+    /// <summary>
+    /// The container with stand-ins for YR, the snapshot and the progress table, so the API runs
+    /// without reaching Azure and the test sees which source it read.
+    /// </summary>
+    private (Mock<ILatestNavProvider> YieldRaccoon, Mock<INavSyncSnapshotStore> Snapshot) BuildWithStandIns()
     {
-        // Arrange — an empty progress store in place of Azure Tables: this checks the wiring, not storage.
+        var yieldRaccoon = new Mock<ILatestNavProvider>();
+        yieldRaccoon.Setup(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        var snapshot = new Mock<INavSyncSnapshotStore>();
+        snapshot.Setup(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         var emptyStore = new Mock<IIsinProgressRepository>();
         emptyStore
             .Setup(x => x.QueryPartitionAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
+
         _provider.Dispose();
         _provider = Build(
             new Dictionary<string, string?> { ["NavSync:CompanyFilter"] = "Schroder" },
-            b => b.RegisterInstance(emptyStore.Object).As<IIsinProgressRepository>());
+            b =>
+            {
+                b.RegisterInstance(yieldRaccoon.Object).As<ILatestNavProvider>();
+                b.RegisterInstance(snapshot.Object).As<INavSyncSnapshotStore>();
+                b.RegisterInstance(emptyStore.Object).As<IIsinProgressRepository>();
+            });
+        return (yieldRaccoon, snapshot);
+    }
+
+    [Test]
+    public async Task RegisterServices_NavSyncApi_EmptySnapshot_ServesEmptyOverview()
+    {
+        // Arrange
+        BuildWithStandIns();
         var api = ActivatorUtilities.CreateInstance<NavSyncApi>(_provider);
 
         // Act
         var result = await api.GetOverview(new DefaultHttpContext().Request, CancellationToken.None);
 
-        // Assert — no YR backend URL set: the source reads no funds, and the API still answers.
+        // Assert — no check has saved a snapshot yet: no funds, and the API still answers.
         Assert.That(result, Is.InstanceOf<OkObjectResult>());
         var dto = (NavSyncOverviewDto)((OkObjectResult)result).Value!;
         Assert.Multiple(() =>
@@ -233,5 +255,20 @@ public sealed class CompositionTests
             Assert.That(dto.Funds, Is.Empty);
             Assert.That(dto.Counts.Total, Is.Zero);
         });
+    }
+
+    [Test]
+    public async Task RegisterServices_NavSyncApi_ReadsTheSnapshotNeverYieldRaccoon()
+    {
+        // Arrange — YR sleeps on F1 (~60 s to wake); only the NAV check timer may call it.
+        var (yieldRaccoon, snapshot) = BuildWithStandIns();
+        var api = ActivatorUtilities.CreateInstance<NavSyncApi>(_provider);
+
+        // Act
+        await api.GetOverview(new DefaultHttpContext().Request, CancellationToken.None);
+
+        // Assert
+        snapshot.Verify(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        yieldRaccoon.Verify(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

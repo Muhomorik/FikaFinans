@@ -21,7 +21,7 @@ namespace FikaFinans.Infrastructure.Storage.AzureDataTables;
 /// Table and columns: Docs/pipeline-data.md §"The NAV Sync snapshot". Every Azure type stays
 /// in here; rows are mapped to <see cref="FundNavInfo"/> at the boundary.
 /// </remarks>
-public sealed class AzureDataTablesNavSyncSnapshotStore : INavSyncSnapshotStore, ILatestNavProvider
+public sealed class AzureDataTablesNavSyncSnapshotStore : INavSyncSnapshotStore
 {
     /// <summary>The Azure table the snapshot lives in.</summary>
     public const string TableName = "NavSyncSnapshot";

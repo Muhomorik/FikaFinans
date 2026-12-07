@@ -40,7 +40,9 @@ public sealed class NavSyncModuleTests
         PipelineStore storage,
         YieldRaccoonSource yieldRaccoon,
         MessageBus bus,
-        YieldRaccoonBackendCaller backendCaller = YieldRaccoonBackendCaller.App)
+        YieldRaccoonBackendCaller backendCaller = YieldRaccoonBackendCaller.App,
+        NavDetectionSource detection = NavDetectionSource.YieldRaccoon,
+        Action<ContainerBuilder>? overrides = null)
     {
         var builder = new ContainerBuilder();
         builder.RegisterInstance(new NavSyncOptions { CompanyFilter = "Schroder" });
@@ -53,7 +55,8 @@ public sealed class NavSyncModuleTests
         builder.RegisterInstance(TimeProvider.System);
         builder.RegisterInstance(new Mock<IDbContextFactory<BankDbContext>>().Object);
         builder.RegisterInstance(new AzureTablesOptions { ServiceUri = new Uri("https://storage.example.table.core.windows.net") });
-        builder.RegisterModule(new NavSyncModule(storage, yieldRaccoon, bus, backendCaller));
+        builder.RegisterModule(new NavSyncModule(storage, yieldRaccoon, bus, backendCaller, detection));
+        overrides?.Invoke(builder);
         _container = builder.Build();
         return _container;
     }
@@ -227,5 +230,100 @@ public sealed class NavSyncModuleTests
             Assert.That(container.Resolve<INavChangeDetector>(), Is.InstanceOf<NavChangeDetector>());
             Assert.That(container.Resolve<INavSyncOverviewQuery>(), Is.InstanceOf<NavSyncOverviewQuery>());
         });
+    }
+
+    /// <summary>
+    /// Stand-ins for YR, the snapshot and the progress table, registered after the module so
+    /// they replace the real ones: the tests below see which source the use cases call.
+    /// </summary>
+    private sealed class Sources
+    {
+        public Mock<ILatestNavProvider> YieldRaccoon { get; } = new();
+        public Mock<INavSyncSnapshotStore> Snapshot { get; } = new();
+        public Mock<IIsinProgressRepository> Progress { get; } = new();
+
+        public Sources()
+        {
+            YieldRaccoon.Setup(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+            Snapshot.Setup(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+            Progress
+                .Setup(x => x.QueryPartitionAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync([]);
+        }
+
+        public void Register(ContainerBuilder builder)
+        {
+            builder.RegisterInstance(YieldRaccoon.Object).As<ILatestNavProvider>();
+            builder.RegisterInstance(Snapshot.Object).As<INavSyncSnapshotStore>();
+            builder.RegisterInstance(Progress.Object).As<IIsinProgressRepository>();
+        }
+    }
+
+    [Test]
+    public void Load_AzureDataTablesStore_ResolvesTheAzureSnapshotStore()
+    {
+        // Arrange
+        var container = Build(PipelineStore.AzureDataTables, YieldRaccoonSource.Backend, MessageBus.QueueStorage);
+
+        // Act & Assert
+        Assert.That(container.Resolve<INavSyncSnapshotStore>(), Is.InstanceOf<AzureDataTablesNavSyncSnapshotStore>());
+    }
+
+    [Test]
+    public async Task Load_SnapshotDetection_DetectorReadsTheSnapshotNotYieldRaccoon()
+    {
+        // Arrange
+        var sources = new Sources();
+        var container = Build(
+            PipelineStore.AzureDataTables, YieldRaccoonSource.Backend, MessageBus.QueueStorage,
+            detection: NavDetectionSource.NavSyncSnapshot, overrides: sources.Register);
+
+        // Act
+        await container.Resolve<INavChangeDetector>().DescribeAsync();
+
+        // Assert
+        sources.Snapshot.Verify(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        sources.YieldRaccoon.Verify(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task Load_YieldRaccoonDetection_DetectorReadsTheSelectedSource()
+    {
+        // Arrange
+        var sources = new Sources();
+        var container = Build(
+            PipelineStore.Sqlite, YieldRaccoonSource.Sqlite, MessageBus.Rx,
+            detection: NavDetectionSource.YieldRaccoon, overrides: sources.Register);
+
+        // Act
+        await container.Resolve<INavChangeDetector>().DescribeAsync();
+
+        // Assert
+        sources.YieldRaccoon.Verify(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        sources.Snapshot.Verify(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task Load_SnapshotDetection_RunnerReadsYieldRaccoonAndSavesTheSnapshot()
+    {
+        // Arrange
+        var sources = new Sources();
+        var fund = new FundNavInfo("LU0000000001", new DateTimeOffset(2026, 6, 5, 0, 0, 0, TimeSpan.Zero), "Schroder");
+        sources.YieldRaccoon.Setup(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([fund]);
+        var container = Build(
+            PipelineStore.AzureDataTables, YieldRaccoonSource.Backend, MessageBus.QueueStorage,
+            detection: NavDetectionSource.NavSyncSnapshot, overrides: sources.Register);
+
+        // Act
+        await container.Resolve<NavCheckRunner>().RunAsync();
+
+        // Assert — YR is read once, by the runner; the detector then reads the snapshot.
+        sources.YieldRaccoon.Verify(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        sources.Snapshot.Verify(
+            x => x.SaveAsync(
+                It.Is<IReadOnlyList<FundNavInfo>>(f => f.SequenceEqual(new[] { fund })),
+                It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+        sources.Snapshot.Verify(x => x.GetLatestNavDatesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 }
