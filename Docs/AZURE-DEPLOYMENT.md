@@ -2,8 +2,8 @@
 
 Guide for deploying FikaFinans resources to Azure.
 
-> **Status: not deployed yet.** This is a placeholder. Sections marked **TODO** get
-> filled in as each resource is actually created.
+> **Status: partly deployed.** The Storage Account and its `pipeline-start` queue exist
+> (2026-12-07). Sections marked **TODO** get filled in as each resource is actually created.
 
 ## Instructions for AI Agents
 
@@ -42,19 +42,129 @@ FikaFinans uses **DefaultAzureCredential**, so no API keys are needed for Foundr
 
 ## Storage Account
 
-Azure Tables for the pipeline's per-fund state.
+> **Status: created (2026-12-07).** Account, your own role and the `pipeline-start` queue exist.
+> The Function App's roles come when the Function App is deployed.
 
-**TODO:** create steps (Portal + CLI), region, redundancy, cost.
+One account holds everything the backend stores: the pipeline queues, the `IsinProgress` table,
+and the Functions runtime's own housekeeping blobs. A queue can't exist on its own in Azure. It
+always lives inside a storage account.
+
+```mermaid
+flowchart LR
+  subgraph sa["&lt;your-storage-account&gt; (StorageV2, Standard LRS)"]
+    q["Queues<br/>pipeline-start"]
+    t["Tables<br/>IsinProgress"]
+    b["Blobs<br/>Functions runtime"]
+  end
+  you["You (portal, az login)"] -->|Queue Data Contributor| q
+  fa["Function App<br/>managed identity"] -.->|later| q
+  fa -.->|later| t
+  fa -.->|later| b
+```
+
+### Naming
+
+Prefix `st` from the Cloud Adoption Framework abbreviations, then workload, environment, region
+and instance. Storage account names allow only lowercase letters and digits, 3–24 characters, no
+dashes, and must be unique across all of Azure. Pattern: `st<workload>prod<region><year>`.
+
+### Cost
+
+Pay-per-use, no monthly floor. At this volume, a few hundred small messages a day and one small
+table, it rounds to **cents per month**. What would make it cost more, and is turned off:
+
+| Setting | Why it's off |
+| --- | --- |
+| Geo-redundant storage (GRS), the portal's default | about twice the storage price; LRS is enough for a hobby project |
+| Microsoft Defender for Storage | about $10/month **per storage account** |
+| Soft delete for blobs, containers, file shares | the Functions runtime overwrites its blobs constantly; soft delete would keep and bill every overwritten copy for 7 days |
+| Private endpoints | billed per hour; access is already limited by Entra ID + RBAC |
+
+### Create it (Portal)
+
+**Storage accounts → + Create**, then tab by tab:
+
+| Tab | Setting | Value |
+| --- | --- | --- |
+| Basics | Resource group | `<your-resource-group>` |
+| | Storage account name | `<your-storage-account>` |
+| | Region | Sweden Central |
+| | Primary service | Other (tables and queues). Guidance only, it doesn't restrict anything |
+| | Performance | Standard |
+| | Redundancy | **Locally-redundant storage (LRS)**. Change it, the default is GRS |
+| Advanced | Hierarchical namespace, NFS v3, SFTP | off |
+| | Allow cross-tenant replication | off |
+| | Access tier | Hot |
+| | Azure Files | defaults |
+| Networking | Public network access | Enable, from all networks |
+| | Private endpoint | none |
+| | Routing preference | Microsoft network routing |
+| Data protection | Every checkbox | **off**, including the three soft-delete boxes that are on by default |
+| Security | Require secure transfer | on |
+| | Allow anonymous access on containers | off |
+| | **Enable storage account key access** | **off**, so access is keyless |
+| | **Default to Microsoft Entra authorization in the Azure portal** | **on** |
+| | Minimum TLS version | 1.2 |
+| | Enable Defender for Storage | **off** |
+| Encryption | Encryption type | Microsoft-managed keys |
+| | Infrastructure encryption | off |
+| Tags | optional | `project = fikafinans`, `env = prod` |
+
+The account still shows two access keys under **Security + networking → Access keys**. With key
+access off they can't be used. Don't copy them anywhere. Nothing about this account belongs in a
+password manager.
 
 ### Storage — Security (Managed Identity + RBAC)
 
-Table data access is keyless: there's no storage key or connection string anywhere.
+Data access is keyless: there's no storage key or connection string anywhere. Every request comes
+from an Entra identity that holds a **data** role on the account.
 
-- The Function App gets a **system-assigned managed identity**.
-- The identity needs the **Storage Table Data Contributor** role on `<your-storage-account>`.
+Owner of the subscription is not enough: Owner manages the account but can't read or write its
+data. Even you need a data role before the portal shows any queue contents.
+
+| Who | Role on `<your-storage-account>` | Status |
+| --- | --- | --- |
+| You, for the portal and `az login` locally | Storage Queue Data Contributor | ✅ assigned |
+| You, to see table rows | Storage Table Data Contributor | when needed |
+| Function App managed identity: timer sends to `pipeline-start`, Step 1 trigger reads it | Storage Queue Data Contributor | when the Function App is deployed |
+| Function App managed identity: `IsinProgress` | Storage Table Data Contributor | when the Function App is deployed |
+| Function App managed identity: runtime storage (`AzureWebJobsStorage__accountName`) | Storage Blob Data Owner | when the Function App is deployed |
+
+YieldRaccoon needs **no** role here. FikaFinans pulls from YR's `GET /api/fund-nav/latest` and
+writes to the queue itself.
+
+Assign a role: storage account → **Access control (IAM)** → **+ Add → Add role assignment** → pick
+the role (under *Job function roles*) → **Members** → **+ Select members** → **Review + assign**.
+It can take a few minutes to apply. Until it does, the portal shows a permission error.
+
 - The Function App reads the table endpoint from the `AzureTables__ServiceUri` app setting:
   `https://<your-storage-account>.table.core.windows.net`
 - Locally it signs in with your `az login`.
+
+### Queues
+
+| Queue | Written by | Read by | Status |
+| --- | --- | --- | --- |
+| `pipeline-start` | FikaFinans NAV-change timer: pulls YR, dedups, publishes | Step 1 (Data Loader) queue trigger | ✅ created; publisher is a stub, trigger not built |
+| `step01-done` … `step08-done` | Step N Function | Step N+1 Function | create as each step moves to the cloud |
+| `<queue>-poison` | Functions runtime, after 5 failed attempts | you, for triage | created **automatically**, don't create by hand |
+
+Create one: storage account → **Data storage → Queues → + Queue**. Names: lowercase letters, digits
+and dashes.
+
+Message rules (from Microsoft Learn): any format, up to **64 KB** (48 KB if Base64-encoded),
+XML-safe UTF-8. We send small camelCase JSON. The Functions trigger deserializes it into a POCO.
+
+> [!WARNING]
+> The Functions queue trigger expects **Base64** messages by default (`host.json` →
+> `extensions.queues.messageEncoding`, default `base64`). The SDK's `QueueClient` sends **without**
+> encoding by default. Set `QueueMessageEncoding.Base64` on the sender, or `messageEncoding: none`
+> in `host.json`. Otherwise every message lands in `pipeline-start-poison`. The portal's
+> **+ Add message** has a matching "Encode the message body in Base64" checkbox.
+
+To test by hand: open the queue → **+ Add message** → some JSON → OK. The view should say
+*Authentication method: Microsoft Entra user account*. Clear the queue afterwards so a fake message
+isn't waiting for the real trigger.
 
 ### Tables
 
