@@ -97,6 +97,7 @@ The Function App reads settings from **App Settings** in Azure, or `local.settin
 | `YieldRaccoon__Backend__BaseUrl` | `yieldraccoon.json` → `backend.baseUrl` | the backend source reports "not set" |
 | `YieldRaccoon__Backend__ApiClientId` | `yieldraccoon.json` → `backend.apiClientId` | no token scope: every backend read fails with "API client ID is not set" |
 | `AzureTables__ServiceUri` | none, WPF keeps its pipeline tables in `fikafinans.db` | the first pipeline-table read fails with an error naming this setting |
+| `PipelineQueues__queueServiceUri` | none, WPF signals in process | publishing to `pipeline-start` fails with an error naming this setting, and so does every API call that builds the NAV change detector, the NAV Sync page included. `https://<your-storage-account>.queue.core.windows.net` |
 | `NavSync__CheckSchedule` | none, WPF checks when you press the button | the `NavCheck` timer has no schedule and doesn't run. NCRONTAB in **UTC**, e.g. `0 30 6 * * *`; set it to when YR is already awake |
 
 The Function App signs in to the YieldRaccoon backend with its managed identity, so it needs neither a tenant ID nor a client app ID. See [yieldraccoon-backend-auth.md](./yieldraccoon-backend-auth.md).
@@ -121,7 +122,7 @@ Each host fixes its backends as constants: WPF in `App.xaml.cs`, the Function Ap
 | `YieldRaccoonSource`: fund and NAV data | `Sqlite`: YieldRaccoon's database | `Backend`: HTTP, `GET /api/fund-nav/latest`. Planned: only the NAV check timer calls it, everything else reads `NavSyncSnapshot` |
 | `NavDetectionSource`: what NAV change detection and the NAV Sync page read | `YieldRaccoon`: live, as above | `NavSyncSnapshot`: the table the NAV check timer saved |
 | `YieldRaccoonBackendCaller`: who calls the backend | `User`: the signed-in user | `App`: the managed identity |
-| `MessageBus`: signals | `Rx`: in process, nothing stored | `QueueStorage`: not built |
+| `MessageBus`: signals | `Rx`: in process, nothing stored | `QueueStorage`: queue `pipeline-start`, one Base64 JSON message per fund |
 
 ## Related
 

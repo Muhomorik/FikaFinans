@@ -8,6 +8,7 @@ using FikaFinans.Application.Storage.Bank;
 using FikaFinans.FunctionApp.Api;
 using FikaFinans.FunctionApp.Dtos.Application;
 using FikaFinans.Infrastructure.Pipeline.Signals;
+using FikaFinans.Infrastructure.Storage.AzureQueues;
 using FikaFinans.Infrastructure.Storage.AzureDataTables;
 using FikaFinans.Infrastructure.YieldRaccoon;
 
@@ -32,6 +33,7 @@ public sealed class CompositionTests
     private AutofacServiceProvider _provider = null!;
 
     private const string TableServiceUri = "https://storage.example.table.core.windows.net";
+    private const string QueueServiceUri = "https://storage.example.queue.core.windows.net";
 
     // Env vars like NavSync__CompanyFilter arrive in IConfiguration as NavSync:CompanyFilter.
     [SetUp]
@@ -39,6 +41,7 @@ public sealed class CompositionTests
     {
         ["NavSync:CompanyFilter"] = "Schroder",
         ["AzureTables:ServiceUri"] = TableServiceUri,
+        ["PipelineQueues:queueServiceUri"] = QueueServiceUri,
     });
 
     [TearDown]
@@ -117,6 +120,29 @@ public sealed class CompositionTests
 
         // Assert — Autofac wraps the cause; the setting's name must reach whoever reads the log.
         Assert.That(ex!.ToString(), Does.Contain("AzureTables__ServiceUri"));
+    }
+
+    [Test]
+    public void RegisterServices_PipelineQueuesSection_BindsQueueServiceUri()
+    {
+        // Act — the same setting the Step 1 queue trigger will use as its keyless connection.
+        var options = _provider.GetRequiredService<AzureQueuesOptions>();
+
+        // Assert
+        Assert.That(options.QueueServiceUri, Is.EqualTo(new Uri(QueueServiceUri)));
+    }
+
+    [Test]
+    public void RegisterServices_NoQueueServiceUri_PublisherFailsNamingTheSetting()
+    {
+        // Arrange
+        Rebuild([]);
+
+        // Act
+        var ex = Assert.Catch(() => _provider.GetRequiredService<INavSignalPublisher>());
+
+        // Assert
+        Assert.That(ex!.ToString(), Does.Contain("PipelineQueues__queueServiceUri"));
     }
 
     [Test]
@@ -227,7 +253,11 @@ public sealed class CompositionTests
 
         _provider.Dispose();
         _provider = Build(
-            new Dictionary<string, string?> { ["NavSync:CompanyFilter"] = "Schroder" },
+            new Dictionary<string, string?>
+            {
+                ["NavSync:CompanyFilter"] = "Schroder",
+                ["PipelineQueues:queueServiceUri"] = QueueServiceUri,
+            },
             b =>
             {
                 b.RegisterInstance(yieldRaccoon.Object).As<ILatestNavProvider>();

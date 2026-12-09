@@ -396,7 +396,7 @@ Registered in `NavSyncModule`, which both hosts load: WPF through
 | `ILatestNavProvider`: YieldRaccoon's latest NAV date per fund | `YieldRaccoonSource` | `YieldRaccoonSqliteNavProvider`: built | `YieldRaccoonBackendNavProvider`: built, `GET /api/fund-nav/latest` with an Entra token; read only by `NavCheckRunner` |
 | `ILatestNavProvider` the detector reads | `NavDetectionSource` | the `YieldRaccoonSource` one above | the `INavSyncSnapshotStore` below |
 | `INavSyncSnapshotStore`: the `NavSyncSnapshot` rows, also an `ILatestNavProvider` | `PipelineStore` | none: WPF keeps no snapshot | `AzureDataTablesNavSyncSnapshotStore`: built |
-| `INavSignalPublisher`: raises a fund's signal | `MessageBus` | `LocalRxNavSignalBus`: built; also the `INavSignalSource` | `QueueStorageNavSignalPublisher`: **stub**, throws |
+| `INavSignalPublisher`: raises a fund's signal | `MessageBus` | `LocalRxNavSignalBus`: built; also the `INavSignalSource` | `QueueStorageNavSignalPublisher`: built; one Base64 JSON message per fund on `pipeline-start` |
 
 ### Configuration each `YieldRaccoonSource` gets
 

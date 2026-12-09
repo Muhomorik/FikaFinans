@@ -8,6 +8,7 @@ using FikaFinans.Infrastructure.Bank.Persistence;
 using FikaFinans.Infrastructure.DependencyInjection;
 using FikaFinans.Infrastructure.Pipeline.Signals;
 using FikaFinans.Infrastructure.Storage.AzureDataTables;
+using FikaFinans.Infrastructure.Storage.AzureQueues;
 using FikaFinans.Infrastructure.Storage.Sqlite;
 using FikaFinans.Infrastructure.YieldRaccoon;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,7 @@ public sealed class NavSyncModuleTests
         builder.RegisterInstance(TimeProvider.System);
         builder.RegisterInstance(new Mock<IDbContextFactory<BankDbContext>>().Object);
         builder.RegisterInstance(new AzureTablesOptions { ServiceUri = new Uri("https://storage.example.table.core.windows.net") });
+        builder.RegisterInstance(new AzureQueuesOptions { QueueServiceUri = new Uri("https://storage.example.queue.core.windows.net") });
         builder.RegisterModule(new NavSyncModule(storage, yieldRaccoon, bus, backendCaller, detection));
         overrides?.Invoke(builder);
         _container = builder.Build();

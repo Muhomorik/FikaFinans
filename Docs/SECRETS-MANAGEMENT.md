@@ -58,6 +58,7 @@ Set in Azure Portal → Function App → **Environment variables**, or locally i
 | --- | --- | --- |
 | `AzureWebJobsStorage` | Storage for the Functions runtime (`UseDevelopmentStorage=true` locally) | Yes — set by Azure at creation |
 | `AzureTables__ServiceUri` | Table endpoint for Managed Identity auth: `https://<your-storage-account>.table.core.windows.net` | No — just a URL |
+| `PipelineQueues__queueServiceUri` | Queue endpoint for Managed Identity auth: `https://<your-storage-account>.queue.core.windows.net`. The NAV check timer sends to `pipeline-start` there; a queue trigger with `Connection = "PipelineQueues"` reads the same setting | No — just a URL |
 | `NavSync__CompanyFilter` | Company filter for NAV Sync (empty = all companies) | No |
 | `NavSync__CheckSchedule` | When the `NavCheck` timer reads YieldRaccoon: NCRONTAB in UTC, e.g. `0 30 6 * * *`; pick a time when YR is already awake | No |
 | `YieldRaccoon__Backend__BaseUrl` | YieldRaccoon backend URL: `https://<your-backend>` | No — just a URL |

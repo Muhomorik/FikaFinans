@@ -5,6 +5,7 @@ using Azure.Identity;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Settings;
 using FikaFinans.Infrastructure.Storage.AzureDataTables;
+using FikaFinans.Infrastructure.Storage.AzureQueues;
 using FikaFinans.Infrastructure.YieldRaccoon;
 
 using Microsoft.Extensions.Configuration;
@@ -32,8 +33,18 @@ public sealed class FunctionAppModule(IConfiguration configuration) : Autofac.Mo
     /// </summary>
     public const string AzureTablesSection = "AzureTables";
 
+    /// <summary>
+    /// Configuration section for the pipeline queues, <c>PipelineQueues__queueServiceUri</c> in App
+    /// Settings: also the keyless connection a queue trigger reads with <c>Connection = "PipelineQueues"</c>.
+    /// </summary>
+    public const string PipelineQueuesSection = "PipelineQueues";
+
     protected override void Load(ContainerBuilder builder)
     {
+        builder.Register(_ => configuration.GetSection(PipelineQueuesSection).Get<AzureQueuesOptions>() ?? new AzureQueuesOptions())
+            .As<AzureQueuesOptions>()
+            .SingleInstance();
+
         builder.Register(_ => configuration.GetSection(AzureTablesSection).Get<AzureTablesOptions>() ?? new AzureTablesOptions())
             .As<AzureTablesOptions>()
             .SingleInstance();

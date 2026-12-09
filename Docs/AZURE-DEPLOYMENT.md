@@ -145,7 +145,7 @@ It can take a few minutes to apply. Until it does, the portal shows a permission
 
 | Queue | Written by | Read by | Status |
 | --- | --- | --- | --- |
-| `pipeline-start` | FikaFinans NAV-change timer: pulls YR, dedups, publishes | Step 1 (Data Loader) queue trigger | ✅ created; publisher is a stub, trigger not built |
+| `pipeline-start` | FikaFinans NAV-change timer: pulls YR, dedups, publishes | Step 1 (Data Loader) queue trigger | ✅ created; publisher built (`QueueStorageNavSignalPublisher`), trigger not built |
 | `step01-done` … `step08-done` | Step N Function | Step N+1 Function | create as each step moves to the cloud |
 | `<queue>-poison` | Functions runtime, after 5 failed attempts | you, for triage | created **automatically**, don't create by hand |
 
@@ -153,7 +153,13 @@ Create one: storage account → **Data storage → Queues → + Queue**. Names: 
 and dashes.
 
 Message rules (from Microsoft Learn): any format, up to **64 KB** (48 KB if Base64-encoded),
-XML-safe UTF-8. We send small camelCase JSON. The Functions trigger deserializes it into a POCO.
+XML-safe UTF-8. We send small camelCase JSON, one message per fund:
+`{"isin":"SE0000000001","navDate":"2026-06-05T00:00:00+00:00","company":"Schroder"}`.
+The Functions trigger deserializes it into a POCO (`NavChangeMessage`).
+
+The publisher finds the queue service through the app setting `PipelineQueues__queueServiceUri`:
+`https://<your-storage-account>.queue.core.windows.net`. A queue trigger reads the same setting as
+its keyless connection when it says `Connection = "PipelineQueues"`, so one setting serves both.
 
 > [!WARNING]
 > The Functions queue trigger expects **Base64** messages by default (`host.json` →
@@ -161,6 +167,9 @@ XML-safe UTF-8. We send small camelCase JSON. The Functions trigger deserializes
 > encoding by default. Set `QueueMessageEncoding.Base64` on the sender, or `messageEncoding: none`
 > in `host.json`. Otherwise every message lands in `pipeline-start-poison`. The portal's
 > **+ Add message** has a matching "Encode the message body in Base64" checkbox.
+>
+> `QueueStorageNavSignalPublisher` Base64-encodes each message itself, on a `QueueClient` with the
+> default encoding, so leave `host.json` at its default.
 
 To test by hand: open the queue → **+ Add message** → some JSON → OK. The view should say
 *Authentication method: Microsoft Entra user account*. Clear the queue afterwards so a fake message

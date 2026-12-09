@@ -869,14 +869,14 @@ Total rounds to free.
   on the Function (`host.json` `maxConcurrentCalls` or equivalent), not
   an in-code semaphore. Starting recommendation: 5–10. Pick the actual
   number once we see real per-fund timing during Phase 1.
-- **Front-door message schema.** Smaller now that the message is a
-  pure signal. Known shape: `isin`, `navDate` (trading date, may
-  lag arrival), `arrivedAt`, optional `seq` (YR-side publish
-  counter, for tracing). No NAV value on the wire. Still needs a
-  small contract doc (separate file) before either side codes
-  against it. Distinct from the inter-step messages on
-  `step{N}-done` queues, which carry only `isin`, `navDate`,
-  `runId` (see Step-to-Step Chaining).
+- ~~**Front-door message schema.**~~ **Settled 2026-12-08.** The NAV
+  check timer writes `pipeline-start` itself, so no YR-side fields
+  (`arrivedAt`, `seq`) are needed. Shape: `isin`, `navDate` (trading
+  date), `company`; camelCase JSON, Base64 on the wire, one message
+  per fund. No NAV value. Both sides share `NavChangeMessage`
+  (FikaFinans.Infrastructure), so no separate contract doc. Distinct
+  from the inter-step messages on `step{N}-done` queues, which carry
+  only `isin`, `navDate`, `runId` (see Step-to-Step Chaining).
 - **Step 10 output destination.** Single portfolio-wide entity
   (`PartitionKey = "portfolio-trades"`, `RowKey = date`) vs
   per-ISIN `Step10Json` column populated by the daily run. See

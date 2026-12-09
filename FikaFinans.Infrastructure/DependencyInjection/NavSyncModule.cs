@@ -1,11 +1,13 @@
 using Autofac;
 using Azure.Data.Tables;
 using Azure.Identity;
+using Azure.Storage.Queues;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Settings;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Infrastructure.Pipeline.Signals;
 using FikaFinans.Infrastructure.Storage.AzureDataTables;
+using FikaFinans.Infrastructure.Storage.AzureQueues;
 using FikaFinans.Infrastructure.Storage.Sqlite;
 using FikaFinans.Infrastructure.YieldRaccoon;
 using NLog;
@@ -21,6 +23,7 @@ namespace FikaFinans.Infrastructure.DependencyInjection;
 /// <see cref="YieldRaccoonSettings"/> (one section per source) and <see cref="TimeProvider"/>; with
 /// <see cref="PipelineStore.Sqlite"/> it also registers the bank <c>IDbContextFactory</c>, and
 /// with <see cref="PipelineStore.AzureDataTables"/> the <see cref="AzureTablesOptions"/>; with
+/// <see cref="MessageBus.QueueStorage"/> the <see cref="AzureQueuesOptions"/>; with
 /// <see cref="YieldRaccoonSource.Backend"/> the <see cref="YieldRaccoonBackendCredential"/>.
 /// Only the chosen keys are ever resolved, so the other backends' dependencies may be missing.
 /// <para>
@@ -122,6 +125,17 @@ public sealed class NavSyncModule(
         return new TableClient(serviceUri, tableName, new DefaultAzureCredential());
     }
 
+    // Keyless like the tables. Default encoding (none): the publisher Base64-encodes itself,
+    // so a second encoding here would make the trigger read Base64 text instead of JSON.
+    private static QueueClient CreateQueueClient(AzureQueuesOptions options, string queueName)
+    {
+        var serviceUri = options.QueueServiceUri ?? throw new InvalidOperationException(
+            "Azure Queues endpoint is not set — add App Setting PipelineQueues__queueServiceUri " +
+            "(https://<account>.queue.core.windows.net).");
+
+        return new QueueServiceClient(serviceUri, new DefaultAzureCredential()).GetQueueClient(queueName);
+    }
+
     private void RegisterMessageBuses(ContainerBuilder builder)
     {
         // One bus instance, two seams (publisher + source) — so the detector's publish
@@ -136,7 +150,8 @@ public sealed class NavSyncModule(
         builder.Register(ctx => ctx.Resolve<LocalRxNavSignalBus>())
             .As<INavSignalSource>();
 
-        builder.Register(_ => new QueueStorageNavSignalPublisher(
+        builder.Register(ctx => new QueueStorageNavSignalPublisher(
+                CreateQueueClient(ctx.Resolve<AzureQueuesOptions>(), QueueStorageNavSignalPublisher.QueueName),
                 LogManager.GetLogger(nameof(QueueStorageNavSignalPublisher))))
             .Keyed<INavSignalPublisher>(MessageBus.QueueStorage)
             .SingleInstance();
