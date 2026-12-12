@@ -50,10 +50,35 @@ sequenceDiagram
 
 ### One-time setup
 
-1. *Function App* → **Settings → Identity** → **System assigned** → **On** → **Save**. Note the
-   *Object (principal) ID*.
+1. *Function App* → **Settings → Identity → User assigned**: the identity made when the app was
+   created with managed identity authentication (see
+   [AZURE-DEPLOYMENT.md](AZURE-DEPLOYMENT.md#one-identity-for-everything)). Note its
+   *Object (principal) ID*, and set its *Client ID* as the App Setting `AZURE_CLIENT_ID`.
 2. Give that identity the `Funds.Read` app role. The portal can't do this for a managed
-   identity, so use the CLI once:
+   identity: *Enterprise applications → Users and groups* offers only users and groups, and
+   *Grant admin consent* needs an app registration, which a managed identity doesn't have
+   ([Microsoft Learn](https://learn.microsoft.com/entra/identity/managed-identities-azure-resources/assign-app-role-managed-identity-azure-cli)).
+   So it's one Microsoft Graph call. PowerShell, with the body in a file so the JSON quoting
+   survives:
+
+   ```powershell
+   $apiAppId = "<api-client-id>"
+   $miObjId  = "<managed-identity-object-id>"
+
+   $apiSpId = az ad sp show --id $apiAppId --query id -o tsv
+   $roleId  = az ad sp show --id $apiAppId --query "appRoles[?value=='Funds.Read'].id" -o tsv
+
+   $bodyFile = Join-Path $env:TEMP "funds-read.json"
+   @{ principalId = $miObjId; resourceId = $apiSpId; appRoleId = $roleId } |
+     ConvertTo-Json | Set-Content -Path $bodyFile -Encoding utf8
+   az rest --method POST `
+     --uri "https://graph.microsoft.com/v1.0/servicePrincipals/$apiSpId/appRoleAssignedTo" `
+     --headers "Content-Type=application/json" --body "@$bodyFile"
+   Remove-Item $bodyFile
+   ```
+
+   The reply names the identity in `principalDisplayName`. Afterwards the portal does list it,
+   under *Enterprise applications → (the API) → Users and groups*. The same in Git Bash:
 
    ```bash
    API_APP_ID="<api-client-id>"

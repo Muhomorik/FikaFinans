@@ -98,19 +98,19 @@ The Function App reads settings from **App Settings** in Azure, or `local.settin
 | `YieldRaccoon__Backend__ApiClientId` | `yieldraccoon.json` → `backend.apiClientId` | no token scope: every backend read fails with "API client ID is not set" |
 | `AzureTables__ServiceUri` | none, WPF keeps its pipeline tables in `fikafinans.db` | the first pipeline-table read fails with an error naming this setting |
 | `PipelineQueues__queueServiceUri` | none, WPF signals in process | publishing to `pipeline-start` fails with an error naming this setting, and so does every API call that builds the NAV change detector, the NAV Sync page included. `https://<your-storage-account>.queue.core.windows.net` |
-| `NavSync__CheckSchedule` | none, WPF checks when you press the button | the `NavCheck` timer has no schedule and doesn't run. NCRONTAB in **UTC**, e.g. `0 30 6 * * *`; set it to when YR is already awake |
+| `NavSync__CheckSchedule` | none, WPF checks when you press the button | the `NavCheck` timer has no schedule and doesn't run. NCRONTAB in **UTC**: `0 0 19 * * *`, daily, at least one hour after YR's 19:00 Swedish-time job (see [AZURE-DEPLOYMENT.md](./AZURE-DEPLOYMENT.md#when-the-nav-check-runs)) |
 
 The Function App signs in to the YieldRaccoon backend with its managed identity, so it needs neither a tenant ID nor a client app ID. See [yieldraccoon-backend-auth.md](./yieldraccoon-backend-auth.md).
 
 Its per-fund pipeline state lives in the Azure table `IsinProgress`, at `https://<your-storage-account>.table.core.windows.net`. Rows and columns match `fikafinans.db`'s `IsinProgress` table.
 
-The planned table `NavSyncSnapshot`, in the same account, holds what the NAV check timer last read from YieldRaccoon. The NAV Sync page reads it instead of calling YR. WPF has no such table. See [pipeline-data.md](./pipeline-data.md#the-nav-sync-snapshot--navsyncsnapshot).
+The table `NavSyncSnapshot`, in the same account, holds what the NAV check timer last read from YieldRaccoon. The NAV Sync page reads it instead of calling YR. WPF has no such table. See [pipeline-data.md](./pipeline-data.md#the-nav-sync-snapshot--navsyncsnapshot).
 
 Access is keyless: there's no storage key or connection string anywhere.
 In Azure the Function App signs in with its managed identity, which needs the **Storage Table Data Contributor** role on the storage account.
 Locally it uses your `az login`.
 
-Only `IsinProgress` is in Azure so far; the other pipeline tables aren't.
+Only `IsinProgress` and `NavSyncSnapshot` are in Azure so far; the other pipeline tables aren't.
 
 ## Which host reads what
 

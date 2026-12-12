@@ -559,3 +559,9 @@ FikaFinans.InfrastructureV2.Tests/stepOutputs/*
 *.bz2
 *.xz
 
+
+# Saved Foundry agent run dumps (hold subscription and resource IDs)
+Docs/context.json
+Docs/context.ConversationHistory.json
+Docs/context.ToolCallsAndResults.json
+Docs/context.ToolDefinitions.json

@@ -1,9 +1,9 @@
 # Configuration & Secrets Guide
 
 > Reference for environment variables, secrets, and configuration across FikaFinans.
-
-> **Status: not deployed yet.** This is a placeholder. Sections marked **TODO** get
-> filled in as each resource is actually created.
+>
+> **Status: partly deployed (2026-12-12).** The storage account and the Function App exist, and
+> the Function App's app settings below are set. GitHub Actions secrets are still **TODO**.
 
 ## Instructions for AI Agents
 
@@ -56,16 +56,22 @@ Set in Azure Portal → Function App → **Environment variables**, or locally i
 
 | Setting | Description | Sensitive? |
 | --- | --- | --- |
-| `AzureWebJobsStorage` | Storage for the Functions runtime (`UseDevelopmentStorage=true` locally) | Yes — set by Azure at creation |
+| `AzureWebJobsStorage` | Locally only: `UseDevelopmentStorage=true` (Azurite). Not set in Azure, which uses the keyless settings below | No — Azurite's well-known value |
+| `AzureWebJobsStorage__blobServiceUri`, `__queueServiceUri`, `__tableServiceUri` | The Functions runtime's own storage (timer locks, deployment package): `https://<your-storage-account>.{blob,queue,table}.core.windows.net`. Set by the portal at creation | No — just URLs |
+| `AzureWebJobsStorage__credential` | `managedidentity`: the runtime signs in to its storage keylessly. Set by the portal | No |
+| `AzureWebJobsStorage__clientId` | Client ID of the user-assigned identity the runtime uses; same value as `AZURE_CLIENT_ID`. Set by the portal | No — an ID, not a secret |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | Where logs go; `Program.cs` turns the Azure Monitor exporter on only when it's set. Set by the portal (Monitoring tab, authentication **Secrets**) | Low — it can only send telemetry, not read it |
+| `AZURE_CLIENT_ID` | Client ID of the Function App's user-assigned managed identity, so `DefaultAzureCredential` uses it for tables, queues and YieldRaccoon | No — an ID, not a secret |
 | `AzureTables__ServiceUri` | Table endpoint for Managed Identity auth: `https://<your-storage-account>.table.core.windows.net` | No — just a URL |
 | `PipelineQueues__queueServiceUri` | Queue endpoint for Managed Identity auth: `https://<your-storage-account>.queue.core.windows.net`. The NAV check timer sends to `pipeline-start` there; a queue trigger with `Connection = "PipelineQueues"` reads the same setting | No — just a URL |
-| `NavSync__CompanyFilter` | Company filter for NAV Sync (empty = all companies) | No |
-| `NavSync__CheckSchedule` | When the `NavCheck` timer reads YieldRaccoon: NCRONTAB in UTC, e.g. `0 30 6 * * *`; pick a time when YR is already awake | No |
+| `NavSync__CompanyFilter` | Company filter for NAV Sync (empty = all companies). Not set in Azure: missing means `Schroder` | No |
+| `NavSync__CheckSchedule` | When the `NavCheck` timer reads YieldRaccoon: NCRONTAB, always UTC on Flex Consumption: `0 0 19 * * *` (daily 19:00 UTC, at least one hour after YR's 19:00 Swedish-time job; see [AZURE-DEPLOYMENT.md](AZURE-DEPLOYMENT.md#when-the-nav-check-runs)) | No |
 | `YieldRaccoon__Backend__BaseUrl` | YieldRaccoon backend URL: `https://<your-backend>` | No — just a URL |
 | `YieldRaccoon__Backend__ApiClientId` | Application (client) ID of the YieldRaccoon backend's API registration: `<api-client-id>` | No — an ID, not a secret |
 
-> **Managed Identity:** Table data access uses `DefaultAzureCredential` with the
-> Function App's system-assigned managed identity, so no keys or connection strings are needed.
+> **Managed Identity:** Table, queue and YieldRaccoon access use `DefaultAzureCredential` with the
+> Function App's **user-assigned** managed identity, picked by `AZURE_CLIENT_ID`, so no keys or
+> connection strings are needed.
 > See [AZURE-DEPLOYMENT.md](AZURE-DEPLOYMENT.md#storage--security-managed-identity--rbac).
 >
 > The same identity signs in to the YieldRaccoon backend. It needs the backend API's
