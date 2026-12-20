@@ -379,12 +379,13 @@ After **Create**: **Overview → Manage deployment token**, copy it into the Git
 `AZURE_STATIC_WEB_APPS_API_TOKEN` (see
 [SECRETS-MANAGEMENT.md](SECRETS-MANAGEMENT.md#github-actions-secrets-cicd)). Note the site URL for
 the Function App's CORS. Anyone with the token can overwrite the site; if it leaks, reset it on
-the same page.
+the same page. CORS on the Function App: ✅ 2026-12-20, see [CORS](#cors).
 
 ## CI/CD (GitHub Actions)
 
-> **Status: workflows written (2026-12-20), not run yet.** **TODO:** deploy identity with OIDC,
-> branch protection on `main`, CORS, first PR.
+> **Status: set up 2026-12-20, not run yet.** Workflows, deploy identity with OIDC, GitHub
+> secrets and variables, and the Function App's CORS are done. **TODO:** first PR, then branch
+> protection on `main`, then the first merge.
 
 Nothing is deployed by hand. Every change goes through a pull request to `main`: the PR runs the
 checks, and the merge runs the deploys.
@@ -421,9 +422,40 @@ trusts it through a federated credential. No password is stored anywhere
 | --- | --- |
 | Identity | its own user-assigned identity, `id-<workload>-github-prod-<region>-<year>-<version>`; not the Function App's runtime identity, so deploy rights and data rights stay apart |
 | Role | **Website Contributor** on the Function App only |
-| Federated credential | issuer `https://token.actions.githubusercontent.com`, subject `repo:<owner>/<repo>:ref:refs/heads/main`, audience `api://AzureADTokenExchange`. Only workflows running on `main` get in |
+| Federated credential | named `github-<workload>-main`; issuer `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange`, **immutable** subject `repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/main`. Only workflows running on `main` of this exact repository get in |
+
+**Immutable subject.** The old GitHub subject, `repo:<owner>/<repo>:...`, is built from names. If
+the repo is renamed or deleted, another repo could take the name and match the credential. The
+immutable format adds the numeric owner and repository IDs, which are never reused
+([Microsoft Learn](https://learn.microsoft.com/entra/workload-id/workload-identities-github-immutable-subjects)).
+The portal's GitHub scenario asks for both IDs; get them from
+`https://api.github.com/repos/<owner>/<repo>`: **Repository ID** is the top-level `id`,
+**Organization ID** is `owner.id`.
+
+GitHub sends the immutable format only for repositories created, renamed or transferred after
+2026-07-15. Ours is older, so it had to opt in: **GitHub → repo Settings → Actions → OIDC → tick
+"Use immutable subject claim" → Save subject claim** (keep "Use default template"). The
+**Default subject claim prefix** shown there must then equal the start of the Azure credential's
+subject. If they differ, `azure/login` fails with "no matching federated identity record".
 
 With OIDC, `Azure/functions-action` needs no `publish-profile` and no `sku` input.
+
+### CORS
+
+On the Free plan the browser calls the Function App from the Static Web App's origin, so
+**Function App → API → CORS → Allowed Origins** lists `https://<your-static-web-app>.azurestaticapps.net`
+(no trailing slash) next to `https://portal.azure.com`, which the portal's Test/Run needs. **Access-Control-Allow-Credentials**
+stays off: no cookies are sent. Check with
+`az functionapp cors show --name <your-function-app> --resource-group <your-resource-group>`.
+
+### GitHub repository settings
+
+| Where | Setting |
+| --- | --- |
+| Settings → Actions → General | **Require actions to be pinned to a full-length commit SHA** on (recommended; everything is pinned already) |
+| Settings → Actions → General | Workflow permissions: **Read repository contents and packages**; workflows ask for more (`id-token: write`) only where needed |
+| Settings → Actions → General | Fork pull requests: approval required for first-time contributors |
+| Settings → Actions → OIDC | **Use immutable subject claim** on, see above |
 
 ### Pinned actions and Dependabot
 
