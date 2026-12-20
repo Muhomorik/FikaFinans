@@ -3,7 +3,9 @@
 Guide for deploying FikaFinans resources to Azure.
 
 > **Status: partly deployed.** The Storage Account and its `pipeline-start` queue exist
-> (2026-12-07); the `IsinProgress` and `NavSyncSnapshot` tables too (2026-12-12). Sections marked **TODO** get filled in as each resource is actually created.
+> (2026-12-07); the `IsinProgress` and `NavSyncSnapshot` tables, and the Function App, too
+> (2026-12-12); the Static Web App (2026-12-20). No code is deployed yet. Sections marked
+> **TODO** get filled in as each resource is actually created.
 
 ## Instructions for AI Agents
 
@@ -269,7 +271,7 @@ a token.
 | Monitoring | Application Insights | the existing one the Foundry project created; authentication **Secrets** (the connection string can only send telemetry, and it's what `Program.cs` checks for) |
 | Authentication | Host storage, deployment storage | **Managed identity**; the identity is new, named `id-<workload>-prod-<region>-<year>-<version>` |
 | Durable Functions | Durable Task Scheduler | off; the pipeline chains steps through queues |
-| Deployment | Continuous deployment / Basic authentication | **Disable** / **Disable**. The first deploy goes from the machine with `az login`; CI comes later as our own GitHub Actions workflow with OIDC, not a publish profile |
+| Deployment | Continuous deployment / Basic authentication | **Disable** / **Disable**. We deploy only from our own GitHub Actions workflow with OIDC, not a publish profile; see [CI/CD](#cicd-github-actions) |
 | Tags | | `project = fikafinans`, `env = prod` |
 
 After **Create**: *Function App* → **Settings → Identity → User assigned**, open the identity and
@@ -320,7 +322,8 @@ trading days only, so `0 0 19 * * 1-5` (Mon–Fri) also works; daily matches YR'
 
 ### Deploy and check
 
-1. From `FikaFinans.FunctionApp`: `func azure functionapp publish <your-function-app>`.
+1. Merge a PR to `main` (or **Actions → Deploy Function App → Run workflow**); see
+   [CI/CD](#cicd-github-actions). No deploys by hand from the machine.
 2. *Function App* → **Overview → Functions** should list `NavCheck` and the HTTP functions.
 3. Run `NavCheck` once by hand, from **NavCheck → Code + Test → Test/Run**, or
    `POST https://<your-function-app>.azurewebsites.net/admin/functions/NavCheck` with the master
@@ -328,11 +331,115 @@ trading days only, so `0 0 19 * * 1-5` (Mon–Fri) also works; daily matches YR'
 4. Check the `NavSyncSnapshot` rows and the messages in `pipeline-start` in the storage browser.
    Clear the queue afterwards if no Step 1 trigger exists yet.
 
+## Static Web App (frontend)
+
+> **Status: created (2026-12-20)**, in `<your-resource-group>`, empty until the first deploy from
+> GitHub Actions. Checked against Microsoft Learn on 2026-12-20.
+
+The Next.js app is a static export (`output: "export"` in `frontend/next.config.ts`), so `next
+build` writes plain files to `frontend/out/` and no Node server runs in Azure. Routing and headers
+are in `frontend/staticwebapp.config.json`.
+
+### Plan and cost
+
+**Free** plan, $0: 100 GB bandwidth a month, 250 MB per app, free TLS, global distribution. The
+catch: linking our own Function App under the site's `/api` route ("bring your own functions")
+needs the **Standard** plan, about $9 a month
+([Microsoft Learn](https://learn.microsoft.com/azure/static-web-apps/apis-overview)). So on Free
+the browser calls the Function App directly at `https://<your-function-app>.azurewebsites.net`,
+baked in at build time through `NEXT_PUBLIC_API_URL`, and the Function App's **CORS** must allow
+the Static Web App's URL.
+
+### Naming
+
+| Resource | Prefix | Pattern |
+| --- | --- | --- |
+| Static Web App | `stapp` | `stapp-<workload>-prod-<region>-<year>-<version>` |
+
+The content is served globally; the region in the name is the one picked for API and staging
+environments (West Europe, the only European choice). Azure gives the site a random default host
+name, `https://<your-static-web-app>.azurestaticapps.net`.
+
+### Create it (Portal)
+
+**Create a resource → Static Web App → Create**:
+
+| Tab | Setting | Value |
+| --- | --- | --- |
+| Basics | Resource group | `<your-resource-group>` |
+| | Name | `<your-static-web-app>`, see [Naming](#naming-2) |
+| | Plan type | **Free** |
+| | Source | **Other**: our own GitHub Actions workflow deploys, so Azure doesn't commit a generated workflow into the repo |
+| Deployment configuration | Deployment authorization policy | **Deployment token**, stored as a GitHub secret |
+| Advanced | Region for Azure Functions API and staging environments | West Europe |
+| | Enterprise-grade edge | off (paid add-on) |
+| Tags | | `project = fikafinans`, `env = prod` |
+
+After **Create**: **Overview → Manage deployment token**, copy it into the GitHub secret
+`AZURE_STATIC_WEB_APPS_API_TOKEN` (see
+[SECRETS-MANAGEMENT.md](SECRETS-MANAGEMENT.md#github-actions-secrets-cicd)). Note the site URL for
+the Function App's CORS. Anyone with the token can overwrite the site; if it leaks, reset it on
+the same page.
+
 ## CI/CD (GitHub Actions)
 
-**TODO:** workflows, branch protection, publish profile setup.
+> **Status: workflows written (2026-12-20), not run yet.** **TODO:** deploy identity with OIDC,
+> branch protection on `main`, CORS, first PR.
 
-See [SECRETS-MANAGEMENT.md](SECRETS-MANAGEMENT.md#github-actions-secrets-cicd) for required secrets.
+Nothing is deployed by hand. Every change goes through a pull request to `main`: the PR runs the
+checks, and the merge runs the deploys.
+
+| Workflow | Runs on | What it does |
+| --- | --- | --- |
+| [`pr-checks.yml`](../.github/workflows/pr-checks.yml) | every PR to `main`, or by hand | **Backend - Build & Test** and **Frontend - Lint & Test** (lint, typecheck, test, build). No path filter: both are required checks, and a required check that never starts blocks the merge |
+| [`deploy-functionapp.yml`](../.github/workflows/deploy-functionapp.yml) | merge to `main` touching the backend projects, or by hand | build, test, `dotnet publish`, OIDC login, deploy to the Function App |
+| [`deploy-frontend.yml`](../.github/workflows/deploy-frontend.yml) | merge to `main` touching `frontend/**`, or by hand | test, `next build` with `NEXT_PUBLIC_API_URL`, copy `staticwebapp.config.json` into `out/`, upload to the Static Web App |
+
+"By hand" means **Actions → the workflow → Run workflow**, for example to redeploy without a code
+change.
+
+### Build on Linux
+
+The runners are Ubuntu, and the WPF projects (`net10.0-windows`) can't build there.
+[`FikaFinans.Ci.slnf`](../FikaFinans.Ci.slnf) is a solution filter with everything except
+`FikaFinans.Wpf` and `FikaFinans.Wpf.Tests`; CI restores, builds and tests that. When you add a
+project that should be built in CI, add it to the filter too. Tests run with
+`--filter "TestCategory!=Integration"` (live Foundry agents); Azurite tests ignore themselves when
+Azurite isn't running, and token-burning tests are `[Explicit]`.
+
+The frontend is built in the workflow (Node 22) and only uploaded to the Static Web App
+(`skip_app_build`), so Azure's own builder doesn't pick the Node version.
+
+### Function App deploy: OIDC, no publish profile
+
+Basic authentication is off on the Function App, so a publish profile can't deploy. The workflow
+signs in with `azure/login` using OpenID Connect: GitHub issues a short-lived token, and Azure
+trusts it through a federated credential. No password is stored anywhere
+([Microsoft Learn](https://learn.microsoft.com/azure/azure-functions/functions-how-to-github-actions)).
+
+| What | Value |
+| --- | --- |
+| Identity | its own user-assigned identity, `id-<workload>-github-prod-<region>-<year>-<version>`; not the Function App's runtime identity, so deploy rights and data rights stay apart |
+| Role | **Website Contributor** on the Function App only |
+| Federated credential | issuer `https://token.actions.githubusercontent.com`, subject `repo:<owner>/<repo>:ref:refs/heads/main`, audience `api://AzureADTokenExchange`. Only workflows running on `main` get in |
+
+With OIDC, `Azure/functions-action` needs no `publish-profile` and no `sku` input.
+
+### Pinned actions and Dependabot
+
+Every `uses:` is pinned to a full commit SHA, with the version as a comment, for example
+`azure/login@<sha> # v3`. A tag like `v1` can be moved to other code; a SHA can't. That matters
+most where a step holds the Static Web App token or the Azure OIDC token.
+
+Pinned SHAs never update on their own. [`.github/dependabot.yml`](../.github/dependabot.yml)
+checks the actions monthly and opens **one grouped PR** with the new SHAs; the PR checks run on it,
+and you decide whether to merge. If a run warns that an action's Node version is deprecated and no
+Dependabot PR is open, bump the SHA by hand:
+`git ls-remote https://github.com/<owner>/<action> refs/tags/<tag> "refs/tags/<tag>^{}"` (the
+last line is the commit).
+
+See [SECRETS-MANAGEMENT.md](SECRETS-MANAGEMENT.md#github-actions-secrets-cicd) for the secrets and
+variables the workflows read.
 
 ## Existing Services (Shared Backend)
 

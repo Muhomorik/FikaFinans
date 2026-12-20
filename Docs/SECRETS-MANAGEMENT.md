@@ -2,8 +2,9 @@
 
 > Reference for environment variables, secrets, and configuration across FikaFinans.
 >
-> **Status: partly deployed (2026-12-12).** The storage account and the Function App exist, and
-> the Function App's app settings below are set. GitHub Actions secrets are still **TODO**.
+> **Status: partly deployed (2026-12-20).** The storage account, the Function App and the Static
+> Web App exist, and the Function App's app settings below are set. GitHub Actions secrets are
+> partly **TODO**.
 
 ## Instructions for AI Agents
 
@@ -82,11 +83,18 @@ Set in Azure Portal → Function App → **Environment variables**, or locally i
 
 Stored in GitHub → Repository → Settings → Secrets and variables → Actions.
 
-**TODO:** fill in once the deploy workflows exist.
+| Name | Kind | Used by | Description | Where to find it | Status |
+| --- | --- | --- | --- | --- | --- |
+| `AZURE_STATIC_WEB_APPS_API_TOKEN` | Secret | `deploy-frontend.yml` | Lets the workflow upload the site. **Sensitive**: anyone with it can overwrite the site | Static Web App → **Overview → Manage deployment token** (reset it there if it leaks) | ✅ 2026-12-20 |
+| `NEXT_PUBLIC_API_URL` | Variable | `deploy-frontend.yml` | Function App URL the browser calls, `https://<your-function-app>.azurewebsites.net`, no `/api`, no trailing slash; baked into the public JS bundle, so not a secret | Function App → **Overview → Default domain** | ✅ 2026-12-20 |
+| `AZURE_CLIENT_ID` | Secret | `deploy-functionapp.yml` | Client ID of the **deploy** identity (not the Function App's runtime identity) | the deploy identity → **Overview** | TODO |
+| `AZURE_TENANT_ID` | Secret | `deploy-functionapp.yml` | Entra tenant ID | the deploy identity → **Overview**, or `az account show` | TODO |
+| `AZURE_SUBSCRIPTION_ID` | Secret | `deploy-functionapp.yml` | Subscription that holds the Function App | `az account show` | TODO |
+| `AZURE_FUNCTIONAPP_NAME` | Variable | `deploy-functionapp.yml` | `<your-function-app>` | Function App → **Overview** | TODO |
 
-| Secret | Description | Where to find it |
-| --- | --- | --- |
-| `<TBD>` | | |
+The three `AZURE_*_ID` values are IDs, not passwords: OIDC needs no stored secret. They're kept as
+secrets only so they're masked in the run logs. See
+[AZURE-DEPLOYMENT.md](AZURE-DEPLOYMENT.md#function-app-deploy-oidc-no-publish-profile).
 
 ## Security Best Practices
 

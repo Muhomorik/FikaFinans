@@ -1,0 +1,16 @@
+{
+  "solution": {
+    "path": "FikaFinans.sln",
+    "projects": [
+      "FikaFinans.Domain\\FikaFinans.Domain.csproj",
+      "FikaFinans.Domain.Tests\\FikaFinans.Domain.Tests.csproj",
+      "FikaFinans.Application\\FikaFinans.Application.csproj",
+      "FikaFinans.Application.Tests\\FikaFinans.Application.Tests.csproj",
+      "FikaFinans.Infrastructure\\FikaFinans.Infrastructure.csproj",
+      "FikaFinans.Infrastructure.Tests\\FikaFinans.Infrastructure.Tests.csproj",
+      "FikaFinans.InfrastructureV2.Tests\\FikaFinans.InfrastructureV2.Tests.csproj",
+      "FikaFinans.FunctionApp\\FikaFinans.FunctionApp.csproj",
+      "FikaFinans.FunctionApp.Tests\\FikaFinans.FunctionApp.Tests.csproj"
+    ]
+  }
+}
