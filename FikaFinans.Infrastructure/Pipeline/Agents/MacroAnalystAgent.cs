@@ -1,6 +1,6 @@
-using System.Reflection;
 using FikaFinans.Application.Paths;
 using FikaFinans.Application.Pipeline.Agents;
+using FikaFinans.Application.Pipeline.Configs;
 using FikaFinans.Application.Pipeline.Llm;
 using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Macro;
@@ -11,46 +11,51 @@ using DataLoaderJsonOptions = FikaFinans.Infrastructure.Pipeline.Json.JsonOption
 
 using FikaFinans.Domain.Pipeline;
 
+using NLog;
+
 namespace FikaFinans.Infrastructure.Pipeline.Agents;
 
+/// <summary>
+/// Step 3 of the pipeline — default <see cref="IMacroAnalystAgent"/>. Validates the
+/// analytics bundle, sends it with the fund category list to the LLM, retries once on an
+/// invalid response, then filters the result against the categories. Only
+/// <see cref="RunAsync"/> touches disk.
+/// </summary>
 public sealed class MacroAnalystAgent : IMacroAnalystAgent
 {
     private const string ConfigVersion = "1.0.0";
 
+    private readonly ILogger _logger;
     private readonly IPathsService _paths;
     private readonly IMacroLlmClient _llm;
-    private readonly string _systemPromptTemplate;
-    private readonly string _userPromptTemplate;
-    private readonly string _retryPromptTemplate;
+    private readonly IStep03MacroAnalystPromptsProvider _prompts;
 
+    /// <param name="logger">The LLM call, its retry, and what was kept or dropped.</param>
+    /// <param name="paths">
+    /// Resolves the input and output files for <see cref="RunAsync"/> only.
+    /// </param>
+    /// <param name="llm">The model behind the single macro call and its one retry.</param>
+    /// <param name="prompts">
+    /// Supplies the templates for <see cref="RunAsync"/> only, read at call time;
+    /// <see cref="RunInMemoryAsync"/> takes them as a parameter.
+    /// </param>
     public MacroAnalystAgent(
+        ILogger logger,
         IPathsService paths,
         IMacroLlmClient llm,
-        string? systemPromptTemplate = null,
-        string? userPromptTemplate = null,
-        string? retryPromptTemplate = null)
+        IStep03MacroAnalystPromptsProvider prompts)
     {
+        ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(llm);
+        ArgumentNullException.ThrowIfNull(prompts);
+        _logger = logger;
         _paths = paths;
         _llm = llm;
-
-        if (systemPromptTemplate is null || userPromptTemplate is null || retryPromptTemplate is null)
-        {
-            var promptDir = _paths.MacroAnalystPromptsDir;
-            EnsureDefaultPrompts(promptDir);
-            _systemPromptTemplate = systemPromptTemplate ?? File.ReadAllText(Path.Combine(promptDir, "system.md"));
-            _userPromptTemplate   = userPromptTemplate   ?? File.ReadAllText(Path.Combine(promptDir, "user-template.md"));
-            _retryPromptTemplate  = retryPromptTemplate  ?? File.ReadAllText(Path.Combine(promptDir, "retry.md"));
-        }
-        else
-        {
-            _systemPromptTemplate = systemPromptTemplate;
-            _userPromptTemplate   = userPromptTemplate;
-            _retryPromptTemplate  = retryPromptTemplate;
-        }
+        _prompts = prompts;
     }
 
+    /// <inheritdoc />
     public async Task<MacroContext> RunAsync(string isoWeek, PipelineRunId runId, CancellationToken ct = default)
     {
         var dataLoaderPath = _paths.DataLoaderOutput(isoWeek, runId);
@@ -68,9 +73,11 @@ public sealed class MacroAnalystAgent : IMacroAnalystAgent
             File.ReadAllText(_paths.AnalyticsRotationTargetsJson), AnalyticsJsonOptions.Default)
             ?? throw new InvalidDataException("Failed to deserialize analytics-rotation-targets.json");
 
+        var prompts = await _prompts.GetPromptsAsync(ct);
+
         try
         {
-            var ctx = await RunInMemoryAsync(summary, chain, targets, dataLoader, isoWeek, ct);
+            var ctx = await RunInMemoryAsync(summary, chain, targets, dataLoader, IsoWeek.From(isoWeek), prompts, ct);
             WriteJson(_paths.MacroAnalystOutput(isoWeek, runId), ctx);
             return ctx;
         }
@@ -81,25 +88,41 @@ public sealed class MacroAnalystAgent : IMacroAnalystAgent
         }
     }
 
+    /// <inheritdoc />
+    /// <exception cref="MacroAnalystValidationException">
+    /// An input has status Failed, the reports' weeks or FK chain disagree, the reports'
+    /// week is not <paramref name="dataLoader"/>'s, or the LLM's response is invalid twice.
+    /// </exception>
     public async Task<MacroContext> RunInMemoryAsync(
         WeeklySummaryRun summary,
         SubstitutionChainRun chain,
         OpportunityScanRun targets,
         DataLoaderOutput dataLoader,
-        string isoWeek,
+        IsoWeek isoWeek,
+        Step03MacroAnalystPrompts prompts,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(prompts);
+
         var warnings = new List<string>();
         ValidateInputs(summary, chain, targets, dataLoader, warnings);
 
         var categoryUniverse = ExtractCategories(dataLoader);
 
-        var systemPrompt = _systemPromptTemplate;
-        var userPrompt = BuildUserPrompt(summary, chain, targets, categoryUniverse);
+        var systemPrompt = prompts.SystemPrompt;
+        var userPrompt = BuildUserPrompt(prompts.UserPromptTemplate, summary, chain, targets, categoryUniverse);
 
-        var raw = await CallWithRetryAsync(systemPrompt, userPrompt, ct);
+        _logger.Debug("MacroAnalyst compute — week {0}, weekly summary run {1}, {2} categories",
+            isoWeek, summary.RunId, categoryUniverse.Count);
 
-        var ctx = BuildContext(raw, summary, chain, targets, categoryUniverse, isoWeek, warnings);
+        var raw = await CallWithRetryAsync(systemPrompt, userPrompt, prompts.RetryPromptTemplate, ct);
+
+        var ctx = BuildContext(raw, summary, chain, targets, categoryUniverse, isoWeek.Value, warnings);
+        _logger.Debug("MacroAnalyst computed — week {0}, regime {1} ({2}), {3} catalyst(s), {4} theme(s), {5} warning(s)",
+            isoWeek, ctx.MacroRegime, ctx.RegimeConfidence, ctx.Catalysts.Count, ctx.RotationThemes.Count,
+            warnings.Count);
+        foreach (var warning in warnings)
+            _logger.Debug("MacroAnalyst warning — {0}", warning);
         return ctx;
     }
 
@@ -133,14 +156,14 @@ public sealed class MacroAnalystAgent : IMacroAnalystAgent
                 $"summary={summary.PeriodIsoWeek}, chain={chain.PeriodIsoWeek}, targets={targets.PeriodIsoWeek}");
         }
 
-        if (!string.Equals(chain.WeeklySummaryRunId, summary.RunId, StringComparison.Ordinal))
+        if (chain.WeeklySummaryRunId != summary.RunId)
         {
             throw new MacroAnalystValidationException(
                 $"FK chain broken: substitution-chain.weeklySummaryRunId={chain.WeeklySummaryRunId} " +
                 $"!= weekly-summary.runId={summary.RunId}");
         }
 
-        if (!string.Equals(targets.SubstitutionChainRunId, chain.RunId, StringComparison.Ordinal))
+        if (targets.SubstitutionChainRunId != chain.RunId)
         {
             throw new MacroAnalystValidationException(
                 $"FK chain broken: rotation-targets.substitutionChainRunId={targets.SubstitutionChainRunId} " +
@@ -162,7 +185,8 @@ public sealed class MacroAnalystAgent : IMacroAnalystAgent
             .OrderBy(c => c, StringComparer.Ordinal)
             .ToList();
 
-    private string BuildUserPrompt(
+    private static string BuildUserPrompt(
+        string userPromptTemplate,
         WeeklySummaryRun summary,
         SubstitutionChainRun chain,
         OpportunityScanRun targets,
@@ -173,11 +197,11 @@ public sealed class MacroAnalystAgent : IMacroAnalystAgent
         var chainJson    = JsonSerializer.Serialize(chain,   AnalyticsJsonOptions.Default);
         var targetsJson  = JsonSerializer.Serialize(targets, AnalyticsJsonOptions.Default);
 
-        return _userPromptTemplate
+        return userPromptTemplate
             .Replace("{iso_week}",                  summary.PeriodIsoWeek)
-            .Replace("{weekly_summary_run_id}",     summary.RunId)
-            .Replace("{substitution_chain_run_id}", chain.RunId)
-            .Replace("{rotation_targets_run_id}",   targets.RunId)
+            .Replace("{weekly_summary_run_id}",     summary.RunId.Value)
+            .Replace("{substitution_chain_run_id}", chain.RunId.Value)
+            .Replace("{rotation_targets_run_id}",   targets.RunId.Value)
             .Replace("{category_list}",             categoryList)
             .Replace("{weekly_summary_json}",       summaryJson)
             .Replace("{substitution_chain_json}",   chainJson)
@@ -185,15 +209,17 @@ public sealed class MacroAnalystAgent : IMacroAnalystAgent
     }
 
     private async Task<RawMacroResponse> CallWithRetryAsync(
-        string systemPrompt, string userPrompt, CancellationToken ct)
+        string systemPrompt, string userPrompt, string retryPromptTemplate, CancellationToken ct)
     {
         var firstRaw = await _llm.CompleteAsync(systemPrompt, userPrompt, ct);
         if (TryParse(firstRaw, out var firstParsed, out var firstError))
             return firstParsed!;
 
+        _logger.Warn("MacroAnalyst response invalid, retrying once — {0}", firstError);
+
         var retryPrompt = userPrompt
             + "\n\n---\n\n"
-            + _retryPromptTemplate.Replace("{error_message}", firstError ?? "unknown");
+            + retryPromptTemplate.Replace("{error_message}", firstError ?? "unknown");
 
         var secondRaw = await _llm.CompleteAsync(systemPrompt, retryPrompt, ct);
         if (TryParse(secondRaw, out var secondParsed, out var secondError))
@@ -351,28 +377,5 @@ public sealed class MacroAnalystAgent : IMacroAnalystAgent
             error = message,
         };
         File.WriteAllText(path, JsonSerializer.Serialize(payload, DataLoaderJsonOptions.Default));
-    }
-
-    // Extracts the three embedded default prompt files to promptDir if they are absent.
-    // Users can edit the extracted files; re-deploying will not overwrite them.
-    private static void EnsureDefaultPrompts(string promptDir)
-    {
-        Directory.CreateDirectory(promptDir);
-        var asm = typeof(MacroAnalystAgent).Assembly;
-        ExtractIfMissing(asm, promptDir, "system.md",        "Defaults.Prompts.MacroAnalyst.system.md");
-        ExtractIfMissing(asm, promptDir, "user-template.md", "Defaults.Prompts.MacroAnalyst.user-template.md");
-        ExtractIfMissing(asm, promptDir, "retry.md",         "Defaults.Prompts.MacroAnalyst.retry.md");
-    }
-
-    private static void ExtractIfMissing(Assembly asm, string dir, string fileName, string resourceName)
-    {
-        var target = Path.Combine(dir, fileName);
-        if (File.Exists(target)) return;
-        using var stream = asm.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidOperationException(
-                $"Embedded resource '{resourceName}' not found in {asm.GetName().Name}. " +
-                "Ensure the .md files are included as EmbeddedResource in the Infrastructure project.");
-        using var fs = File.Create(target);
-        stream.CopyTo(fs);
     }
 }

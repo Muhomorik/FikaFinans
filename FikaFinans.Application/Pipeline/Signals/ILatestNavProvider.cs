@@ -2,9 +2,10 @@ namespace FikaFinans.Application.Pipeline.Signals;
 
 /// <summary>
 /// Source seam for "latest NAV date per fund". The local implementation reads
-/// YieldRacoon's read-only database (path from settings); the Azure
-/// implementation will call YR's per-ISIN HTTP endpoint. The detection logic in
-/// <see cref="NavChangeDetector"/> is identical regardless of source.
+/// YieldRacoon's read-only database (path from settings); the backend
+/// implementation makes one call to YR's <c>GET /api/fund-nav/latest</c> for every
+/// fund. The detection logic in <see cref="NavChangeDetector"/> is identical
+/// regardless of source.
 /// </summary>
 /// <remarks>
 /// Library code: implementations should use <c>ConfigureAwait(false)</c> and

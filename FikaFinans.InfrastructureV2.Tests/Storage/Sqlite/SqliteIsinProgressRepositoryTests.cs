@@ -1,6 +1,8 @@
+using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
 using FikaFinans.Infrastructure.Bank.Persistence;
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Pipeline;
 using FikaFinans.Infrastructure.Storage.Sqlite;
 using Microsoft.Data.Sqlite;
@@ -91,6 +93,24 @@ public sealed class SqliteIsinProgressRepositoryTests
     }
 
     [Test]
+    public async Task UpsertAsync_WithCompany_RoundTripsCompany()
+    {
+        var entity = new IsinProgressEntity
+        {
+            PartitionKey = Partition,
+            RowKey = "LU0000000001",
+            Isin = "LU0000000001",
+            State = IsinProgressState.Free,
+            Company = new Company("State Street Global Advisors"),
+        };
+
+        await _sut.UpsertAsync(entity);
+
+        var roundTripped = await _sut.GetAsync(Partition, "LU0000000001");
+        Assert.That(roundTripped!.Company, Is.EqualTo(new Company("State Street Global Advisors")));
+    }
+
+    [Test]
     public async Task UpsertAsync_ExistingRow_OverwritesAllColumns()
     {
         var first = new IsinProgressEntity
@@ -114,6 +134,7 @@ public sealed class SqliteIsinProgressRepositoryTests
             RunId = new PipelineRunId("run-2"),
             Step02Json = null,
             Step09Json = "new",
+            Step10Json = "new10",
             LatestProcessedNavDate = new DateTimeOffset(2026, 5, 25, 0, 0, 0, TimeSpan.Zero),
         };
         await _sut.UpsertAsync(second);
@@ -126,6 +147,7 @@ public sealed class SqliteIsinProgressRepositoryTests
             Assert.That(roundTripped.RunId, Is.EqualTo(new PipelineRunId("run-2")));
             Assert.That(roundTripped.Step02Json, Is.Null);
             Assert.That(roundTripped.Step09Json, Is.EqualTo("new"));
+            Assert.That(roundTripped.Step10Json, Is.EqualTo("new10"));
             Assert.That(roundTripped.LatestProcessedNavDate,
                 Is.EqualTo(new DateTimeOffset(2026, 5, 25, 0, 0, 0, TimeSpan.Zero)));
         });
@@ -153,6 +175,54 @@ public sealed class SqliteIsinProgressRepositoryTests
     }
 
     [Test]
+    public async Task QueryPartitionStatusAsync_Step2_CarriesStep02JsonOnly()
+    {
+        // Arrange — every neighbouring output column filled, so the wrong one would show.
+        await _sut.UpsertAsync(MakeEntityWithOutputs(
+            "LU0000000001", step01: "step1", step02: "step2", step03: "step3"));
+
+        // Act
+        var rows = await _sut.QueryPartitionStatusAsync(Partition, StepId.MetricsCalculator);
+
+        // Assert
+        Assert.That(rows.Single().OutputJson, Is.EqualTo("step2"));
+    }
+
+    [Test]
+    public async Task QueryPartitionStatusAsync_Step10_CarriesStep10Json()
+    {
+        // Arrange — the two-digit column name, at the top of the range.
+        await _sut.UpsertAsync(MakeEntityWithOutputs("LU0000000001", step01: "step1", step10: "step10"));
+
+        // Act
+        var rows = await _sut.QueryPartitionStatusAsync(Partition, StepId.PortfolioConstructor);
+
+        // Assert
+        Assert.That(rows.Single().OutputJson, Is.EqualTo("step10"));
+    }
+
+    [Test]
+    public async Task QueryPartitionStatusAsync_StepNotStored_OutputJsonIsNull()
+    {
+        // Arrange
+        await _sut.UpsertAsync(MakeEntityWithOutputs("LU0000000001", step01: "step1"));
+
+        // Act
+        var rows = await _sut.QueryPartitionStatusAsync(Partition, StepId.MetricsCalculator);
+
+        // Assert
+        Assert.That(rows.Single().OutputJson, Is.Null);
+    }
+
+    [Test]
+    public async Task QueryPartitionStatusAsync_DefaultStepId_Throws()
+    {
+        // default(StepId) is the one way to hold a step with no column.
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => _sut.QueryPartitionStatusAsync(Partition, default));
+    }
+
+    [Test]
     public async Task UpsertBatchAsync_AllRowsLandInTargetPartition()
     {
         var batch = new[]
@@ -169,7 +239,7 @@ public sealed class SqliteIsinProgressRepositoryTests
     }
 
     [Test]
-    public void UpsertBatchAsync_CrossPartitionRow_Throws()
+    public async Task UpsertBatchAsync_CrossPartitionRow_Throws()
     {
         var mixed = new[]
         {
@@ -183,7 +253,7 @@ public sealed class SqliteIsinProgressRepositoryTests
             },
         };
 
-        Assert.ThrowsAsync<InvalidOperationException>(
+        await Assert.ThrowsAsync<InvalidOperationException>(
             () => _sut.UpsertBatchAsync(Partition, mixed));
     }
 
@@ -201,9 +271,9 @@ public sealed class SqliteIsinProgressRepositoryTests
     }
 
     [Test]
-    public void UpsertAsync_NullEntity_Throws()
+    public async Task UpsertAsync_NullEntity_Throws()
     {
-        Assert.ThrowsAsync<ArgumentNullException>(() => _sut.UpsertAsync(null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => _sut.UpsertAsync(null!));
     }
 
     private static IsinProgressEntity MakeEntity(
@@ -216,5 +286,22 @@ public sealed class SqliteIsinProgressRepositoryTests
         Isin = isin,
         State = state,
         CurrentStep = currentStep,
+    };
+
+    private static IsinProgressEntity MakeEntityWithOutputs(
+        string isin,
+        string? step01 = null,
+        string? step02 = null,
+        string? step03 = null,
+        string? step10 = null) => new()
+    {
+        PartitionKey = Partition,
+        RowKey = isin,
+        Isin = isin,
+        State = IsinProgressState.Free,
+        Step01Json = step01,
+        Step02Json = step02,
+        Step03Json = step03,
+        Step10Json = step10,
     };
 }

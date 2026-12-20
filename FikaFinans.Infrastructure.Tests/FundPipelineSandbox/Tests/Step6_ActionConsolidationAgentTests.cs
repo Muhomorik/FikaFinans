@@ -12,9 +12,9 @@ namespace FikaFinans.Infrastructure.Tests.FundPipelineSandbox.Tests;
 /// </summary>
 [TestFixture]
 [Explicit("Burns Foundry tokens (~$0.005 per run — cheaper than Step 5, no Code Interpreter).")]
-[Category("Integration")]
-[Category("Foundry")]
-[Category("FundPipelineSandbox")]
+[Category(TestCategories.Integration)]
+[Category(TestCategories.Foundry)]
+[Category(TestCategories.FundPipelineSandbox)]
 public sealed class Step6_ActionConsolidationAgentTests : FundPipelineSandboxTestBase
 {
     private const decimal CashAvailableKr = 50_000m;

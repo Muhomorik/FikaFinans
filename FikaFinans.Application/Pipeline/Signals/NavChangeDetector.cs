@@ -1,5 +1,7 @@
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
+using FikaFinans.Domain.Funds;
+using FikaFinans.Domain.Identifiers;
 using NLog;
 
 namespace FikaFinans.Application.Pipeline.Signals;
@@ -64,7 +66,7 @@ public sealed class NavChangeDetector : INavChangeDetector
             if (alreadyProcessed)
                 continue;
 
-            signals.Add(new NavChangeSignal(info.Isin, info.NavDate));
+            signals.Add(new NavChangeSignal(info.Isin, info.NavDate, new Company(info.CompanyName)));
         }
 
         _logger.Info(
@@ -83,26 +85,44 @@ public sealed class NavChangeDetector : INavChangeDetector
         foreach (var info in candidates)
         {
             rowByIsin.TryGetValue(info.Isin.Value, out var row);
-            var anchor = row?.LatestProcessedNavDate;
-
-            // In-flight wins the label; otherwise no/null anchor → New (first
-            // run), newer-than-anchor → Changed, else caught up → UpToDate.
-            var kind =
-                row is { State: IsinProgressState.Processing } ? NavSyncStatusKind.Processing
-                : anchor is not { } committed ? NavSyncStatusKind.New
-                : info.NavDate > committed ? NavSyncStatusKind.Changed
-                : NavSyncStatusKind.UpToDate;
-
-            result.Add(new NavSyncStatusRow(
-                info.Isin, info.Name, info.CompanyName, info.NavDate, anchor, kind));
+            result.Add(Describe(info, row));
         }
 
         return result;
     }
 
+    /// <inheritdoc />
+    public async Task<NavSyncStatusRow?> DescribeAsync(Isin isin, CancellationToken ct = default)
+    {
+        var navInfos = await _provider.GetLatestNavDatesAsync(ct).ConfigureAwait(false);
+        var info = navInfos.FirstOrDefault(n =>
+            n.Isin == isin && _options.MatchesCompany(new Company(n.CompanyName)));
+        if (info is null)
+            return null;
+
+        var row = await _isinProgress.GetAsync(IsinProgressPartition, isin.Value, ct).ConfigureAwait(false);
+        return Describe(info, row);
+    }
+
+    /// <summary>
+    /// Classifies one candidate. In-flight wins the label; otherwise no/null anchor → New
+    /// (first run), newer-than-anchor → Changed, else caught up → UpToDate.
+    /// </summary>
+    private static NavSyncStatusRow Describe(FundNavInfo info, IsinProgressEntity? row)
+    {
+        var anchor = row?.LatestProcessedNavDate;
+        var kind =
+            row is { State: IsinProgressState.Processing } ? NavSyncStatusKind.Processing
+            : anchor is not { } committed ? NavSyncStatusKind.New
+            : info.NavDate > committed ? NavSyncStatusKind.Changed
+            : NavSyncStatusKind.UpToDate;
+
+        return new NavSyncStatusRow(info.Isin, info.Name, info.CompanyName, info.NavDate, anchor, kind, NavSyncStepProgress.From(row));
+    }
+
     /// <summary>
     /// Shared read used by both <see cref="DetectAsync"/> and
-    /// <see cref="DescribeAsync"/>: the company-filtered candidate funds and the
+    /// <see cref="DescribeAsync(CancellationToken)"/>: the company-filtered candidate funds and the
     /// progress rows keyed by ISIN.
     /// </summary>
     private async Task<(IReadOnlyList<FundNavInfo> Candidates, IReadOnlyDictionary<string, IsinProgressEntity> RowByIsin)>
@@ -110,11 +130,7 @@ public sealed class NavChangeDetector : INavChangeDetector
     {
         var navInfos = await _provider.GetLatestNavDatesAsync(ct).ConfigureAwait(false);
 
-        var hasFilter = !string.IsNullOrWhiteSpace(_options.CompanyFilter);
-        var candidates = (hasFilter
-                ? navInfos.Where(n => string.Equals(n.CompanyName, _options.CompanyFilter, StringComparison.OrdinalIgnoreCase))
-                : navInfos)
-            .ToList();
+        var candidates = navInfos.Where(n => _options.MatchesCompany(new Company(n.CompanyName))).ToList();
 
         var rows = await _isinProgress.QueryPartitionAsync(IsinProgressPartition, ct).ConfigureAwait(false);
         var rowByIsin = rows.ToDictionary(r => r.Isin);

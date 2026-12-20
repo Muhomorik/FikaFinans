@@ -1,0 +1,76 @@
+# Runs on every pull request to main. Both jobs are required checks in the main ruleset,
+# so no path filters here: a required check that never starts blocks the merge.
+name: PR Checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend - Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+
+      # FikaFinans.Ci.slnf = the solution without the WPF projects (net10.0-windows can't build on Linux).
+      - name: Restore
+        run: dotnet restore FikaFinans.Ci.slnf
+
+      - name: Build
+        run: dotnet build FikaFinans.Ci.slnf --configuration Release --no-restore
+
+      # Integration = live Foundry agents. Azurite tests ignore themselves when Azurite isn't running.
+      - name: Test
+        run: >
+          dotnet test FikaFinans.Ci.slnf --configuration Release --no-build
+          --filter "TestCategory!=Integration" --verbosity normal
+
+  frontend:
+    name: Frontend - Lint & Test
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build

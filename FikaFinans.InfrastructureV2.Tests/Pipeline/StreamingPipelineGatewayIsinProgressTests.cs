@@ -132,6 +132,36 @@ public sealed class StreamingPipelineGatewayIsinProgressTests
     }
 
     [Test]
+    public async Task ClaimIsinProgressAsync_KeepsStep10Json()
+    {
+        // Arrange — the run boundary clears the fund run's columns; step 10's slice belongs to
+        // the day's portfolio run and survives it, like the dedup anchor.
+        var sut = _fixture.Create<StreamingPipelineGateway>();
+        await _repo.UpsertAsync(new Application.Storage.Bank.Entities.IsinProgressEntity
+        {
+            PartitionKey = Partition,
+            RowKey = "LU0000000001",
+            Isin = "LU0000000001",
+            State = IsinProgressState.Free,
+            RunId = new PipelineRunId("old-run"),
+            CurrentStep = 9,
+            Step09Json = "old9",
+            Step10Json = "old10",
+        });
+
+        // Act
+        await sut.ClaimIsinProgressAsync(MakeStep1Output("LU0000000001"), new PipelineRunId(_runId));
+
+        // Assert
+        var row = await _repo.GetAsync(Partition, "LU0000000001");
+        Assert.Multiple(() =>
+        {
+            Assert.That(row!.Step09Json, Is.Null);
+            Assert.That(row.Step10Json, Is.EqualTo("old10"));
+        });
+    }
+
+    [Test]
     public async Task WriteIsinProgressBlockAsync_PopulatesStep02ThroughStep08LeavingStep03Null()
     {
         var sut = _fixture.Create<StreamingPipelineGateway>();
@@ -189,11 +219,11 @@ public sealed class StreamingPipelineGatewayIsinProgressTests
     }
 
     [Test]
-    public void WriteIsinProgressStep9Async_NullOutput_ThrowsArgumentNullException()
+    public async Task WriteIsinProgressStep9Async_NullOutput_ThrowsArgumentNullException()
     {
         var sut = _fixture.Create<StreamingPipelineGateway>();
 
-        Assert.ThrowsAsync<ArgumentNullException>(
+        await Assert.ThrowsAsync<ArgumentNullException>(
             () => sut.WriteIsinProgressStep9Async(null!, new PipelineRunId(_runId)));
     }
 
@@ -407,23 +437,23 @@ public sealed class StreamingPipelineGatewayIsinProgressTests
     }
 
     [Test]
-    public void LoadUniverseFromIsinProgressAsync_NullTemplate_ThrowsArgumentNullException()
+    public async Task LoadUniverseFromIsinProgressAsync_NullTemplate_ThrowsArgumentNullException()
     {
         var sut = _fixture.Create<StreamingPipelineGateway>();
 
-        Assert.ThrowsAsync<ArgumentNullException>(
+        await Assert.ThrowsAsync<ArgumentNullException>(
             () => sut.LoadUniverseFromIsinProgressAsync(null!, StepId.Recommender));
     }
 
     [Test]
-    public void LoadUniverseFromIsinProgressAsync_UnsupportedStep_ThrowsArgumentOutOfRangeException()
+    public async Task LoadUniverseFromIsinProgressAsync_UnsupportedStep_ThrowsArgumentOutOfRangeException()
     {
         // Only Step 8 / Step 9 are legal sources. Asking for Step 2 should fail
         // loudly rather than return an empty universe.
         var sut = _fixture.Create<StreamingPipelineGateway>();
         var step1 = MakeStep1Output("LU0000000001");
 
-        Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => sut.LoadUniverseFromIsinProgressAsync(step1, StepId.MetricsCalculator));
     }
 

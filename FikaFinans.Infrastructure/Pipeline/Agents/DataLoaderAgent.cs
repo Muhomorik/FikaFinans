@@ -64,6 +64,11 @@ public sealed class DataLoaderAgent : IDataLoaderAgent
         }
     }
 
+    /// <summary>
+    /// Parses the four text inputs, then joins. A <see cref="TextReader"/> is a serialization
+    /// boundary, so this overload stays tied to the producer's file formats and loses readers one
+    /// at a time as inputs move off disk.
+    /// </summary>
     public DataLoaderOutput RunInMemory(
         string family, string isoWeek, PipelineRunId runId,
         TextReader metadataCsv, TextReader summaryCsv, TextReader snapshotCsv,
@@ -74,8 +79,38 @@ public sealed class DataLoaderAgent : IDataLoaderAgent
         var snapshots = _snapshotParser.Parse(snapshotCsv);
         var structure = _portfolioParser.Parse(portfolioStructureMd);
 
-        return Join(family, isoWeek, runId, metadata, summary, snapshots, positions, structure);
+        // Halt: any held ISIN must exist in metadata. Checked here, not in Join, because only
+        // this path's metadata is the whole universe — a per-ISIN caller holds one fund's.
+        var knownIsins = metadata.Select(m => m.Isin).ToHashSet();
+        foreach (var p in positions.Holdings)
+        {
+            if (!knownIsins.Contains(p.Isin))
+            {
+                throw new DataLoaderHaltException(
+                    "held_isin_not_in_metadata",
+                    $"Positions repository references ISIN '{p.Isin}' which is not present in metadata.");
+            }
+        }
+
+        return RunInMemory(
+            Company.From(family), IsoWeek.From(isoWeek), runId,
+            metadata, summary, snapshots, positions, structure);
     }
+
+    /// <summary>
+    /// Joins already-parsed inputs. Pure and storage-agnostic — reads nothing, writes nothing, so
+    /// the caller owns both ends of the read-modify-write and catches
+    /// <see cref="DataLoaderHaltException"/> itself. Every input is a domain model on purpose: the
+    /// loader must not know whether buckets came from a CSV, the SQLite mirror or a REST call.
+    /// </summary>
+    public DataLoaderOutput RunInMemory(
+        Company family, IsoWeek isoWeek, PipelineRunId runId,
+        IReadOnlyList<FundMetadata> metadata,
+        IReadOnlyDictionary<Isin, IReadOnlyList<NavBucket>> summary,
+        IReadOnlyDictionary<Isin, FundSnapshot> snapshots,
+        PositionsParseResult positions,
+        PortfolioStructure structure)
+        => Join(family.Value, isoWeek.Value, runId, metadata, summary, snapshots, positions, structure);
 
     /// <summary>
     /// Adapter from repo rows back to <see cref="PositionsParseResult"/> so
@@ -139,24 +174,13 @@ public sealed class DataLoaderAgent : IDataLoaderAgent
         var metaByIsin = metadata.ToDictionary(m => m.Isin);
         var positionByIsin = positions.Holdings.ToDictionary(p => p.Isin);
 
-        // Halt: any held ISIN must exist in metadata.
-        foreach (var p in positions.Holdings)
-        {
-            if (!metaByIsin.ContainsKey(p.Isin))
-            {
-                throw new DataLoaderHaltException(
-                    "held_isin_not_in_metadata",
-                    $"positions.csv references ISIN '{p.Isin}' which is not present in metadata.");
-            }
-        }
-
         // Warn: any summary ISIN missing from metadata is dropped silently from funds[].
         foreach (var orphanIsin in summary.Keys.Where(k => !metaByIsin.ContainsKey(k)))
             warnings.Add($"summary.csv references ISIN '{orphanIsin}' not in metadata; orphan buckets dropped.");
 
         // Warn: any pinning that resolves to no metadata fund.
         var metaNames = new HashSet<string>(metadata.Select(m => m.Name), StringComparer.Ordinal);
-        foreach (var p in structure.Pinnings)
+        foreach (var p in structure.PinnedFunds)
         {
             var matchesByIsin = p.Isin.HasValue && metaByIsin.ContainsKey(p.Isin.Value);
             var matchesByName = !p.Isin.HasValue && p.Name != null && metaNames.Contains(p.Name);
@@ -239,22 +263,9 @@ public sealed class DataLoaderAgent : IDataLoaderAgent
         };
     }
 
+    // ISIN pins first, then name-only pins — the rule step 10 shares, so it lives on the structure.
     private static PinnedLayer? ResolvePinning(FundMetadata m, PortfolioStructure structure)
-    {
-        // ISIN takes precedence: scan ISIN-keyed pinnings first.
-        foreach (var p in structure.Pinnings)
-        {
-            if (p.Isin != null && p.Isin == m.Isin)
-                return p.Layer;
-        }
-        // Fall back to name-only pinnings.
-        foreach (var p in structure.Pinnings)
-        {
-            if (p.Isin == null && p.Name != null && p.Name == m.Name)
-                return p.Layer;
-        }
-        return null;
-    }
+        => structure.LayerOf(m.Isin, m.Name);
 
     private static void WriteJson(string path, DataLoaderOutput output)
     {

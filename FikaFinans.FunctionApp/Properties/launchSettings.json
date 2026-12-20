@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "FikaFinans.FunctionApp": {
+      "commandName": "Project",
+      "commandLineArgs": "--port 7230",
+      "launchBrowser": false
+    }
+  }
+}

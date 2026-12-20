@@ -17,10 +17,10 @@ namespace FikaFinans.Infrastructure.Tests.FundPipelineSandbox.Tests;
 /// </summary>
 [TestFixture]
 [Explicit("Burns Foundry tokens + Code-Interpreter session ($0.03+ per run).")]
-[Category("Integration")]
-[Category("Foundry")]
-[Category("Costly")]
-[Category("FundPipelineSandbox")]
+[Category(TestCategories.Integration)]
+[Category(TestCategories.Foundry)]
+[Category(TestCategories.Costly)]
+[Category(TestCategories.FundPipelineSandbox)]
 public sealed class Step5_FundSignalScoringAgentTests : FundPipelineSandboxTestBase
 {
     [Test]

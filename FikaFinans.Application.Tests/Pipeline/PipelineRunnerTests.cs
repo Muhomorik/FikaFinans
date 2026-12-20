@@ -217,12 +217,12 @@ public sealed class PipelineRunnerTests
     }
 
     [Test]
-    public void RunAllAsync_Cancelled_ThrowsOperationCanceled()
+    public async Task RunAllAsync_Cancelled_ThrowsOperationCanceled()
     {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        Assert.ThrowsAsync<OperationCanceledException>(
+        await Assert.ThrowsAsync<OperationCanceledException>(
             async () => await _sut.RunAllAsync("OPM", "2026-W21", new PipelineRunId("run-4"), cts.Token));
     }
 
@@ -559,22 +559,22 @@ public sealed class PipelineRunnerTests
     }
 
     [Test]
-    public void RunPerIsinBlockAsync_NullArgs_Throws()
+    public async Task RunPerIsinBlockAsync_NullArgs_Throws()
     {
         var step1 = MakeStep1Output(MakeFund("LU0001"));
         var macro = MakeMacroContext();
 
-        Assert.Multiple(() =>
+        await Assert.MultipleAsync(async () =>
         {
-            Assert.ThrowsAsync<ArgumentNullException>(async () => await _sut.RunPerIsinBlockAsync(
+            await Assert.ThrowsAsync<ArgumentNullException>(async () => await _sut.RunPerIsinBlockAsync(
                 null!, macro, MetricsCalculatorConfig.Default, SignalScorerConfig.Default, 1));
-            Assert.ThrowsAsync<ArgumentNullException>(async () => await _sut.RunPerIsinBlockAsync(
+            await Assert.ThrowsAsync<ArgumentNullException>(async () => await _sut.RunPerIsinBlockAsync(
                 step1, null!, MetricsCalculatorConfig.Default, SignalScorerConfig.Default, 1));
-            Assert.ThrowsAsync<ArgumentNullException>(async () => await _sut.RunPerIsinBlockAsync(
+            await Assert.ThrowsAsync<ArgumentNullException>(async () => await _sut.RunPerIsinBlockAsync(
                 step1, macro, null!, SignalScorerConfig.Default, 1));
-            Assert.ThrowsAsync<ArgumentNullException>(async () => await _sut.RunPerIsinBlockAsync(
+            await Assert.ThrowsAsync<ArgumentNullException>(async () => await _sut.RunPerIsinBlockAsync(
                 step1, macro, MetricsCalculatorConfig.Default, null!, 1));
-            Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () => await _sut.RunPerIsinBlockAsync(
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () => await _sut.RunPerIsinBlockAsync(
                 step1, macro, MetricsCalculatorConfig.Default, SignalScorerConfig.Default, 0));
         });
     }
@@ -720,12 +720,12 @@ public sealed class PipelineRunnerTests
     }
 
     [Test]
-    public void RunAllStreamingAsync_Cancelled_ThrowsOperationCanceled()
+    public async Task RunAllStreamingAsync_Cancelled_ThrowsOperationCanceled()
     {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        Assert.ThrowsAsync<OperationCanceledException>(
+        await Assert.ThrowsAsync<OperationCanceledException>(
             async () => await _sut.RunAllStreamingAsync("OPM", "2026-W21", new PipelineRunId("stream-6"), ct: cts.Token));
     }
 

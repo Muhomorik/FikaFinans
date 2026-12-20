@@ -23,10 +23,10 @@ MAF and the Foundry Agents Service are evolving rapidly (MAF is in 1.0 RC as of 
 
 Two formats, two community conventions — they don't try to match. Stick to each format's idiom:
 
-| Format                                              | Convention   | Example                                            |
-| --------------------------------------------------- | ------------ | -------------------------------------------------- |
-| **JSON** (wire / API responses, in-memory POCOs)    | `camelCase`  | `periodStart`, `weeklySummaryRunId`, `reportType`  |
-| **YAML** (markdown frontmatter in `analytics-*.md`) | `snake_case` | `period_start`, `iso_week`, `report_type`          |
+| Format | Convention | Example |
+| --- | --- | --- |
+| **JSON** (wire / API responses, in-memory POCOs) | `camelCase` | `periodStart`, `weeklySummaryRunId`, `reportType` |
+| **YAML** (markdown frontmatter in `analytics-*.md`) | `snake_case` | `period_start`, `iso_week`, `report_type` |
 
 The .NET side uses `KanelBrief.Core.Serialization.KanelJsonOptions.CamelCase`
 (PascalCase C# properties → camelCase wire). YAML keys are emitted by
@@ -40,7 +40,7 @@ The semantic mapping is trivial (`period_start` ↔ `periodStart`); don't try to
 ### Desktop (existing)
 
 | Technology | Version | Purpose |
-| ------------ | --------- | --------- |
+| --- | --- | --- |
 | .NET | 9.0 | Framework |
 | WPF | - | Desktop UI |
 | Entity Framework Core | 9.0 | SQLite persistence |
@@ -55,13 +55,13 @@ The semantic mapping is trivial (`period_start` ↔ `periodStart`); don't try to
 ### Frontend
 
 | Technology | Purpose |
-| ------------ | --------- |
+| --- | --- |
 | Next.js | Web frontend |
 
 ### Cloud / AI
 
 | Technology | Purpose |
-| ------------ | --------- |
+| --- | --- |
 | Azure Functions | Serverless compute (individual task handlers) |
 | Azure Tables | NoSQL key-value storage |
 | Azure AI Foundry | Model hosting + Foundry Agents Service |
@@ -69,7 +69,7 @@ The semantic mapping is trivial (`period_start` ↔ `periodStart`); don't try to
 ### .NET SDK packages for Foundry agents
 
 | Package | Status | Role |
-| --------- | -------- | ------ |
+| --- | --- | --- |
 | `Azure.AI.Projects` | **GA 2.0** | `AIProjectClient`, agent administration, the Foundry SDK foundation |
 | `Azure.AI.Extensions.OpenAI` | Active | Bridge to the OpenAI .NET SDK — provides `OpenAIFileClient` for `purpose=Assistants` uploads, `ProjectResponsesClient` for the Responses API |
 | `Microsoft.Agents.AI` | **1.0 RC** | MAF — the provider-agnostic `AIAgent` abstraction. Layer on top of AI Projects via `.AsAIAgent(...)` |
@@ -94,7 +94,7 @@ The semantic mapping is trivial (`period_start` ↔ `periodStart`); don't try to
 - **IDE:** Visual Studio 2022 **Community**. When documenting paths to VS-bundled
   tools, hardcode `Community` — don't write `<edition>` placeholders.
   Example: Azurite lives at
-  `C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\Extensions\Microsoft\Azure Storage Emulator\azurite.exe`.
+  `C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Extensions\Microsoft\Azure Storage Emulator\azurite.exe`.
 - **VS Code is NOT used for this project** — all instructions should assume Visual Studio 2022 Community only.
 - **OS:** Windows 11.
 - **Shell:** Git Bash (use Unix-style forward-slash paths and `/dev/null`, not `NUL`).
@@ -153,10 +153,14 @@ This project shares a backend with [SemanticKernel-FundDocsQnA-dotnet-nextjs](ht
 ## Documentation
 
 | Document | Description |
-| ---------- | ------------- |
-| [Azure Deployment](docs/AZURE-DEPLOYMENT.md) | AI Foundry setup, Bing Grounding, model deployments, cost tracking |
-| [Secrets Management](docs/SECRETS-MANAGEMENT.md) | User secrets, Key Vault, API keys |
+| --- | --- |
+| [Azure Deployment](Docs/AZURE-DEPLOYMENT.md) | Resource group, AI Foundry, Storage (Tables + RBAC), Function App, CI/CD — placeholder until deployed |
+| [Secrets Management](Docs/SECRETS-MANAGEMENT.md) | Function App settings, keyless auth, GitHub secrets — placeholder until deployed |
+| [Data locations](Docs/data-locations.md) | Where every settings file, database, input and log lives, for WPF and the Function App — update when adding a file or setting |
+| [Pipeline data](Docs/pipeline-data.md) | The pipeline tables, column by column, and each step's configuration |
+| [YieldRaccoon backend sign-in](Docs/yieldraccoon-backend-auth.md) | How WPF (browser sign-in) and the Function App (managed identity) get Entra tokens for the YieldRaccoon backend; one-time Entra setup, troubleshooting |
 | [FikaForecast README](FikaForecast/README.md) | App overview, pipeline, model comparison, roadmap |
+| [Claude Code tooling](Docs/claude-code-tooling.md) | Plugins (user scope, not in repo), MCP servers, skills — update when adding a plugin |
 
 ## Build & Run Commands
 

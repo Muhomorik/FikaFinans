@@ -314,6 +314,52 @@ QueueClient — but it is real work.
 guarantees, or duplicate detection, escalate to Service Bus Standard. Until
 then, Queue Storage.
 
+## NAV Sync Snapshot — YR Is Read Once, by the Timer
+
+**Decided (2026-12-07).** Only the NAV check timer calls YieldRaccoon.
+Everything else reads the copy the timer saved.
+
+**Why.** YR's backend runs on App Service F1. It pauses when nobody calls
+it and takes about 60 s to start again. Calling YR on every page view
+would make the NAV Sync page wait for that cold start and wake YR for
+nothing. Our own scripts use YR at a known time of day, so the timer runs
+then, while YR is already up.
+
+```mermaid
+flowchart LR
+  timer["NAV check timer<br/>NavSync__CheckSchedule"] -->|"GET /api/fund-nav/latest<br/>the only YR call"| yr["YieldRaccoon backend"]
+  timer -->|"save list + checkedAt"| snap[("NavSyncSnapshot")]
+  timer -->|"detect + publish<br/>new or changed funds"| q[("pipeline-start")]
+  snap --> det["NavChangeDetector<br/>via AzureDataTablesNavSyncSnapshotStore"]
+  prog[("IsinProgress")] --> det
+  det --> timer
+  page["Frontend NAV Sync page<br/>GET /api/nav-sync"] --> det
+```
+
+1. Timer fires: `YieldRaccoonBackendNavProvider` reads every fund's
+   latest NAV date from YR.
+2. It saves that list to the `NavSyncSnapshot` table, stamped with
+   `CheckedAt`. If YR fails, nothing is saved, the previous snapshot stays
+   and nothing is published.
+3. `NavChangeDetector.DetectAndPublishAsync()` compares the snapshot with
+   `IsinProgress.LatestProcessedNavDate` and sends each new or changed
+   fund to `pipeline-start`.
+
+The detector reads the snapshot through `AzureDataTablesNavSyncSnapshotStore`, which is also an
+`ILatestNavProvider`. That means the detector, `NavSyncOverviewQuery` and
+`GET /api/nav-sync` don't change; only the provider behind them does. The
+page shows the snapshot's `CheckedAt` ("YR checked at …"), so the age of
+the data is visible.
+
+**Not the same as `NavSnapshots`.** That table is Step 1's NAV mirror:
+one row per fund per trading date, with NAV values. `NavSyncSnapshot` is
+the timer's copy of YR's *latest date per fund*: one row per fund,
+replaced on every check. Columns are in
+[pipeline-data.md](./pipeline-data.md) §"The NAV Sync snapshot".
+
+**WPF is unchanged.** It reads YR's SQLite file, or the backend when you
+press the button, so it never waits on a cold start it didn't ask for.
+
 ## FikaFinans Function — Responsibilities
 
 A single queue-triggered Function. Per message:
@@ -658,7 +704,8 @@ cap as plenty.
 
 ## Step-to-Step Chaining — One Queue per Step Boundary
 
-The front door (`pipeline-start`) is the entry point from YR. Past
+The front door (`pipeline-start`) is the entry point. The NAV check
+timer writes it after reading YR (see "NAV Sync Snapshot"). Past
 it, eight more queues stitch step N to step N+1 within the per-ISIN
 chain. Step 9 is the per-ISIN terminal step. Step 10 runs on a
 separate daily timer (see "Step 10 — Daily Portfolio Trades") and
@@ -668,7 +715,7 @@ is not part of this chain.
 
 | Queue | Triggers | Written by |
 | --- | --- | --- |
-| `pipeline-start` | Step 1 (Data Loader) | YR producer |
+| `pipeline-start` | Step 1 (Data Loader) | NAV check timer (FikaFinans) |
 | `step01-done` | Step 2 (Metrics) | Step 1 Function |
 | `step02-done` | Step 3 (Macro) | Step 2 Function |
 | `step03-done` | Step 4 (Signal) | Step 3 Function |
@@ -822,14 +869,14 @@ Total rounds to free.
   on the Function (`host.json` `maxConcurrentCalls` or equivalent), not
   an in-code semaphore. Starting recommendation: 5–10. Pick the actual
   number once we see real per-fund timing during Phase 1.
-- **Front-door message schema.** Smaller now that the message is a
-  pure signal. Known shape: `isin`, `navDate` (trading date, may
-  lag arrival), `arrivedAt`, optional `seq` (YR-side publish
-  counter, for tracing). No NAV value on the wire. Still needs a
-  small contract doc (separate file) before either side codes
-  against it. Distinct from the inter-step messages on
-  `step{N}-done` queues, which carry only `isin`, `navDate`,
-  `runId` (see Step-to-Step Chaining).
+- ~~**Front-door message schema.**~~ **Settled 2026-12-08.** The NAV
+  check timer writes `pipeline-start` itself, so no YR-side fields
+  (`arrivedAt`, `seq`) are needed. Shape: `isin`, `navDate` (trading
+  date), `company`; camelCase JSON, Base64 on the wire, one message
+  per fund. No NAV value. Both sides share `NavChangeMessage`
+  (FikaFinans.Infrastructure), so no separate contract doc. Distinct
+  from the inter-step messages on `step{N}-done` queues, which carry
+  only `isin`, `navDate`, `runId` (see Step-to-Step Chaining).
 - **Step 10 output destination.** Single portfolio-wide entity
   (`PartitionKey = "portfolio-trades"`, `RowKey = date`) vs
   per-ISIN `Step10Json` column populated by the daily run. See

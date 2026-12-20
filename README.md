@@ -27,11 +27,13 @@ YieldRacoon tells *what each fund is doing*. FikaFinans joins the two and decide
 
 ## 🎬 Screenshots
 
-| Bank view | Fund detail |
+| Bank view | Step 10 — PortfolioConstructor |
 | --- | --- |
-| ![Bank view](Docs/SCREENSHOT_BANK.png) | ![Fund detail window](Docs/SCREENSHOT_FundDetailWindow.png) |
+| ![Bank view](Docs/SCREENSHOT_BANK.png) | ![Step 10 PortfolioConstructor](Docs/SCREENSHOT_STEP_10.png) |
 | **Step 8 — Recommender** | **Step 9 — UniverseEnricher** |
 | ![Step 8 Recommender](Docs/SCREENSHOT_STEP_8.png) | ![Step 9 UniverseEnricher](Docs/SCREENSHOT_STEP_9.png) |
+| **Fund detail** | **NAV Sync** |
+| ![Fund detail window](Docs/SCREENSHOT_FundDetailWindow.png) | ![NAV Sync](Docs/SCREENSHOT_NAV_SYNC.png) |
 
 ## 📋 Overview
 
@@ -231,6 +233,10 @@ FikaFinans/
 
 | Document | Purpose |
 | --- | --- |
+| [Docs/AZURE-DEPLOYMENT.md](Docs/AZURE-DEPLOYMENT.md) | Azure resources, RBAC and CI/CD setup (placeholder until deployed) |
+| [Docs/SECRETS-MANAGEMENT.md](Docs/SECRETS-MANAGEMENT.md) | Function App settings, keyless auth, GitHub secrets (placeholder until deployed) |
+| [Docs/data-locations.md](Docs/data-locations.md) | Where every settings file, database, input and log lives, for WPF and the Function App |
+| [Docs/pipeline-data.md](Docs/pipeline-data.md) | The pipeline tables, column by column, and each step's configuration |
 | [Docs/backend-nav-sync-plan.md](Docs/backend-nav-sync-plan.md) | Azure Functions + Queue Storage + Progress Table design |
 | [Docs/storage-migration-plan.md](Docs/storage-migration-plan.md) | Pluggable SQLite ↔ Azure Tables behind one repository interface |
 | [Docs/analytics-json-migration-plan.md](Docs/analytics-json-migration-plan.md) | Step 03 input migration from files to live KanelBrief API |

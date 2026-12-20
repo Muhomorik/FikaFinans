@@ -15,7 +15,7 @@ namespace FikaFinans.Infrastructure.Pipeline.Signals;
 /// <summary>
 /// Local <see cref="ILatestNavProvider"/> that reads the latest NAV date +
 /// company per ISIN from YieldRacoon's database via EF Core, opened
-/// <b>read-only</b>. The local stand-in for YR's per-ISIN HTTP endpoint; the
+/// <b>read-only</b>. The local counterpart of YR's <c>GET /api/fund-nav/latest</c>; the
 /// <see cref="NavChangeDetector"/> consuming it is identical in both
 /// environments.
 /// </summary>
@@ -31,7 +31,7 @@ public sealed class YieldRaccoonSqliteNavProvider : ILatestNavProvider
     private readonly ILogger _logger;
     private readonly string _dbPath;
 
-    public YieldRaccoonSqliteNavProvider(ILogger logger, NavSyncOptions options)
+    public YieldRaccoonSqliteNavProvider(ILogger logger, YieldRaccoonDbOptions options)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         ArgumentNullException.ThrowIfNull(options);

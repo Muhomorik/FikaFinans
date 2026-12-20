@@ -1,3 +1,4 @@
+using System.Reactive.Concurrency;
 using Autofac;
 using Azure.AI.Projects;
 using Azure.Identity;
@@ -6,24 +7,41 @@ using FikaFinans.Application.Bank;
 using FikaFinans.Application.Paths;
 using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Pipeline.Agents;
+using FikaFinans.Application.Pipeline.Analytics;
+using FikaFinans.Application.Pipeline.Configs;
+using FikaFinans.Application.Pipeline.Fetch;
 using FikaFinans.Application.Pipeline.Llm;
+using FikaFinans.Application.Pipeline.Macro;
+using FikaFinans.Application.Pipeline.Progress;
+using FikaFinans.Application.Pipeline.Run;
 using FikaFinans.Application.Pipeline.Signals;
+using FikaFinans.Application.Pipeline.Steps;
 using FikaFinans.Application.Settings;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.UseCases;
 using FikaFinans.Application.Schedules;
+using FikaFinans.Application.YieldRaccoon;
+using FikaFinans.Domain.Models;
 using FikaFinans.Infrastructure.Bank;
 using FikaFinans.Infrastructure.Bank.Persistence;
 using FikaFinans.Infrastructure.Foundry;
 using FikaFinans.Infrastructure.Paths;
 using FikaFinans.Infrastructure.Pipeline;
 using FikaFinans.Infrastructure.Pipeline.Agents;
+using FikaFinans.Infrastructure.Pipeline.Analytics;
+using FikaFinans.Infrastructure.Pipeline.Configs;
+using FikaFinans.Infrastructure.Pipeline.Csv;
+using FikaFinans.Infrastructure.Pipeline.Fetch;
+using FikaFinans.Infrastructure.Pipeline.Macro;
+using FikaFinans.Infrastructure.Pipeline.Progress;
+using FikaFinans.Infrastructure.Pipeline.Run;
 using FikaFinans.Infrastructure.Pipeline.Signals;
 using FikaFinans.Infrastructure.Pipeline.Llm.Foundry;
 using FikaFinans.Infrastructure.Prompts;
 using FikaFinans.Infrastructure.Schedules;
 using FikaFinans.Infrastructure.Settings;
 using FikaFinans.Infrastructure.Storage.Sqlite;
+using FikaFinans.Infrastructure.YieldRaccoon;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using NLog;
@@ -46,7 +64,11 @@ public sealed record MissingConfiguration(string Key, string Hint);
 /// clients are pointed at a placeholder URI so DI doesn't crash — the app starts up
 /// and the user gets a MessageBox via <see cref="FindMissingConfiguration"/>.
 /// </remarks>
-public sealed class InfrastructureModule : Autofac.Module
+/// <param name="storage">Where the pipeline tables (IsinProgress, …) live.</param>
+/// <param name="yieldRaccoon">Where YieldRaccoon NAV data is read from.</param>
+/// <param name="messageBus">How pipeline signals travel.</param>
+public sealed class InfrastructureModule(PipelineStore storage, YieldRaccoonSource yieldRaccoon, MessageBus messageBus)
+    : Autofac.Module
 {
     public const string FoundryEndpointKey = "FOUNDRY_PROJECT_ENDPOINT";
     private static readonly Uri PlaceholderEndpoint = new("https://foundry-not-configured.invalid/");
@@ -110,12 +132,27 @@ public sealed class InfrastructureModule : Autofac.Module
         RegisterBankServices(builder);
         RegisterFoundryServices(builder);
         RegisterPipelineServices(builder);
+        // The desktop app calls the YieldRaccoon backend as the signed-in user.
+        builder.RegisterModule(new NavSyncModule(storage, yieldRaccoon, messageBus, YieldRaccoonBackendCaller.User, NavDetectionSource.YieldRaccoon));
     }
 
     private static void RegisterSettings(ContainerBuilder builder)
     {
         builder.RegisterType<JsonAppSettingsStore>()
             .As<IAppSettingsStore>()
+            .SingleInstance();
+
+        // The NAV Sync filter and the YieldRaccoon source config: two unrelated files next to settings.json.
+        builder.Register(ctx => new JsonNavSyncSettingsStore(
+                LogManager.GetLogger(nameof(JsonNavSyncSettingsStore)),
+                SettingsDirectory(ctx)))
+            .As<INavSyncSettingsStore>()
+            .SingleInstance();
+
+        builder.Register(ctx => new JsonYieldRaccoonSettingsStore(
+                LogManager.GetLogger(nameof(JsonYieldRaccoonSettingsStore)),
+                SettingsDirectory(ctx)))
+            .As<IYieldRaccoonSettingsStore>()
             .SingleInstance();
 
         builder.RegisterType<WindowsTaskSchedulerWriter>()
@@ -214,8 +251,8 @@ public sealed class InfrastructureModule : Autofac.Module
             .As<IFundsRepository>()
             .SingleInstance();
 
-        builder.RegisterType<SqliteIsinProgressRepository>()
-            .As<IIsinProgressRepository>()
+        builder.RegisterType<SqliteMacroContextRepository>()
+            .As<IMacroContextRepository>()
             .SingleInstance();
     }
 
@@ -276,9 +313,20 @@ public sealed class InfrastructureModule : Autofac.Module
         return FundDataFileSet.FromFolder(settings.DataFolder);
     }
 
-    private static DefaultAzureCredential BuildAzureCredential(IComponentContext _)
+    private static Azure.Core.TokenCredential BuildAzureCredential(IComponentContext ctx)
     {
-        return new DefaultAzureCredential();
+        // AzureCliCredential starts an `az` process per token and caches nothing, and the Foundry
+        // SDKs (System.ClientModel) don't cache either — so the cache wraps the credential here.
+        // With one `az` call an hour, a long process timeout costs nothing and rides out a slow
+        // cold start.
+        var inner = new DefaultAzureCredential(new DefaultAzureCredentialOptions
+        {
+            CredentialProcessTimeout = TimeSpan.FromSeconds(60),
+        });
+        return new CachingTokenCredential(
+            inner,
+            ctx.Resolve<TimeProvider>(),
+            LogManager.GetLogger(typeof(CachingTokenCredential).FullName!));
     }
 
     private static AIProjectClient BuildAIProjectClient(IComponentContext ctx)
@@ -314,39 +362,45 @@ public sealed class InfrastructureModule : Autofac.Module
             .SingleInstance();
 
         // Foundry LLM clients used by the hybrid/LLM pipeline steps.
-        // All take AIProjectClient (already registered) + the default model ID from settings.
+        // All take AIProjectClient (already registered) + the deployment of the model picked in settings.
+        // Loggers are named by full type name, so one NLog rule on the namespace covers every client.
         builder.Register(ctx =>
             new FoundryMacroLlmClient(
+                LogManager.GetLogger(typeof(FoundryMacroLlmClient).FullName!),
                 ctx.Resolve<AIProjectClient>(),
-                ResolveDefaultModelId(ctx)))
+                ResolveDefaultDeploymentName(ctx)))
             .As<IMacroLlmClient>()
             .SingleInstance();
 
         builder.Register(ctx =>
             new FoundryThemeAdjacencyLlmClient(
+                LogManager.GetLogger(typeof(FoundryThemeAdjacencyLlmClient).FullName!),
                 ctx.Resolve<AIProjectClient>(),
-                ResolveDefaultModelId(ctx)))
+                ResolveDefaultDeploymentName(ctx)))
             .As<IThemeAdjacencyLlmClient>()
             .SingleInstance();
 
         builder.Register(ctx =>
             new FoundryFundCatalystLlmClient(
+                LogManager.GetLogger(typeof(FoundryFundCatalystLlmClient).FullName!),
                 ctx.Resolve<AIProjectClient>(),
-                ResolveDefaultModelId(ctx)))
+                ResolveDefaultDeploymentName(ctx)))
             .As<IFundCatalystLlmClient>()
             .SingleInstance();
 
         builder.Register(ctx =>
             new FoundryThesisRefinementLlmClient(
+                LogManager.GetLogger(typeof(FoundryThesisRefinementLlmClient).FullName!),
                 ctx.Resolve<AIProjectClient>(),
-                ResolveDefaultModelId(ctx)))
+                ResolveDefaultDeploymentName(ctx)))
             .As<IThesisRefinementLlmClient>()
             .SingleInstance();
 
         builder.Register(ctx =>
             new FoundryDifferentiatorLlmClient(
+                LogManager.GetLogger(typeof(FoundryDifferentiatorLlmClient).FullName!),
                 ctx.Resolve<AIProjectClient>(),
-                ResolveDefaultModelId(ctx)))
+                ResolveDefaultDeploymentName(ctx)))
             .As<IDifferentiatorLlmClient>()
             .SingleInstance();
 
@@ -356,8 +410,11 @@ public sealed class InfrastructureModule : Autofac.Module
         builder.RegisterType<MetricsCalculatorAgent>().As<IMetricsCalculatorAgent>().SingleInstance();
 
         builder.Register(ctx => new MacroAnalystAgent(
+                // Full type name, so one NLog rule on the agents' namespace covers every agent.
+                logger: LogManager.GetLogger(typeof(MacroAnalystAgent).FullName!),
                 paths: ctx.Resolve<IPathsService>(),
-                llm: ctx.Resolve<IMacroLlmClient>()))
+                llm: ctx.Resolve<IMacroLlmClient>(),
+                prompts: ctx.Resolve<IStep03MacroAnalystPromptsProvider>()))
             .As<IMacroAnalystAgent>()
             .SingleInstance();
 
@@ -366,7 +423,14 @@ public sealed class InfrastructureModule : Autofac.Module
         builder.RegisterType<CatalystTaggerAgent>().As<ICatalystTaggerAgent>().SingleInstance();
         builder.RegisterType<ThesisValidatorAgent>().As<IThesisValidatorAgent>().SingleInstance();
         builder.RegisterType<RecommenderAgent>().As<IRecommenderAgent>().SingleInstance();
-        builder.RegisterType<UniverseEnricherAgent>().As<IUniverseEnricherAgent>().SingleInstance();
+        // The ctor without a config: RunAsync and the runner use the defaults, the signal-driven
+        // step passes its own config per call.
+        builder.Register(ctx => new UniverseEnricherAgent(
+                logger: LogManager.GetLogger(typeof(UniverseEnricherAgent).FullName!),
+                paths: ctx.Resolve<IPathsService>(),
+                llm: ctx.Resolve<IDifferentiatorLlmClient>()))
+            .As<IUniverseEnricherAgent>()
+            .SingleInstance();
 
         // PortfolioConstructorAgent has two ctors; register explicitly so Autofac
         // uses the (IPathsService) one that defaults to PortfolioConstructorConfig.Default.
@@ -421,59 +485,528 @@ public sealed class InfrastructureModule : Autofac.Module
             .SingleInstance();
 
         RegisterNavSyncServices(builder);
+        RegisterStep01Services(builder);
+        RegisterStep02Services(builder);
+        RegisterStep03Services(builder);
+        RegisterStep04Services(builder);
+        RegisterStep05Services(builder);
+        RegisterStep06Services(builder);
+        RegisterStep07Services(builder);
+        RegisterStep08Services(builder);
+        RegisterStep09Services(builder);
+        RegisterStep10Services(builder);
+        RegisterLocalPipelineHost(builder);
     }
 
     /// <summary>
-    /// Local NAV-change signal simulation — the WPF stand-in for the Azure Queue
-    /// Storage front door. <see cref="NavSyncOptions"/> is built from
-    /// <c>AppSettings.NavSync</c>; the Rx bus is one instance shared as both
-    /// publisher and source. In Azure the provider becomes an HTTP client and the
-    /// bus a queue publisher + queue trigger — the <see cref="NavChangeDetector"/>
-    /// in between is identical. See Docs/backend-nav-sync-plan.md.
+    /// The redesigned step 2. It shares step 1's progress store and buses, registered there;
+    /// only what is step 2's own lands here, so an Azure deployment swaps it the same way.
+    /// </summary>
+    private static void RegisterStep02Services(ContainerBuilder builder)
+    {
+        // The JSON file the tab's config editor writes locally; another source in Azure.
+        builder.Register(ctx => new JsonBackedStep02MetricsConfigProvider(
+                LogManager.GetLogger(nameof(JsonBackedStep02MetricsConfigProvider)),
+                ctx.Resolve<IPathsService>()))
+            .As<IStep02MetricsConfigProvider>()
+            .SingleInstance();
+
+        // Deliberately not SingleInstance, same as step 1's handler: it carries one run's
+        // state in fields — record, config, agent output, progress row.
+        builder.Register(ctx => new Step02MetricsCalculatorHandler(
+                logger: LogManager.GetLogger(nameof(Step02MetricsCalculatorHandler)),
+                options: ctx.Resolve<NavSyncOptions>(),
+                progress: ctx.Resolve<IIsinProgressStore>(),
+                configProvider: ctx.Resolve<IStep02MetricsConfigProvider>(),
+                agent: ctx.Resolve<IMetricsCalculatorAgent>(),
+                signals: ctx.Resolve<IPipelineSignals>(),
+                stepEvents: ctx.Resolve<IStepEventPublisher>()))
+            .As<IStep02MetricsCalculator>()
+            .InstancePerDependency();
+
+        // Autofac supplies the Func from the registration above, so the entry point mints
+        // a fresh handler per signal without knowing a container exists.
+        builder.Register(ctx => new Step02MetricsCalculatorEntry(
+                LogManager.GetLogger(nameof(Step02MetricsCalculatorEntry)),
+                ctx.Resolve<Func<IStep02MetricsCalculator>>()))
+            .As<IStep02MetricsCalculatorEntry>()
+            .SingleInstance();
+    }
+
+    /// <summary>
+    /// The redesigned step 3 — only what is step 3's own, as for step 2. It shares step 1's
+    /// progress store, buses and metadata provider, registered there.
+    /// </summary>
+    private static void RegisterStep03Services(ContainerBuilder builder)
+    {
+        // The three analytics-*.json files locally; KanelBrief in Azure.
+        builder.Register(ctx => new FileBackedWeeklyAnalyticsReportsProvider(
+                LogManager.GetLogger(nameof(FileBackedWeeklyAnalyticsReportsProvider)),
+                ctx.Resolve<IPathsService>()))
+            .As<IWeeklyAnalyticsReportsProvider>()
+            .SingleInstance();
+
+        // The prompt folder the agent reads today; another source in Azure.
+        builder.Register(ctx => new FileBackedStep03MacroAnalystPromptsProvider(
+                LogManager.GetLogger(nameof(FileBackedStep03MacroAnalystPromptsProvider)),
+                ctx.Resolve<IPathsService>()))
+            .As<IStep03MacroAnalystPromptsProvider>()
+            .SingleInstance();
+
+        // The week's computed contexts — the app's database locally; the backend's Azure
+        // table in cloud.
+        builder.Register(ctx => new RepositoryBackedMacroContextStore(
+                LogManager.GetLogger(nameof(RepositoryBackedMacroContextStore)),
+                ctx.Resolve<IMacroContextRepository>()))
+            .As<IMacroContextStore>()
+            .SingleInstance();
+
+        // One per process: every handler must share it, or two funds missing together each
+        // pay for an LLM call.
+        builder.RegisterType<MacroContextSingleFlight>()
+            .AsSelf()
+            .SingleInstance();
+
+        // Deliberately not SingleInstance, same as steps 1 and 2: it carries one run's
+        // state in fields — record, reports, context, progress row.
+        builder.Register(ctx => new Step03MacroAnalystHandler(
+                logger: LogManager.GetLogger(nameof(Step03MacroAnalystHandler)),
+                options: ctx.Resolve<NavSyncOptions>(),
+                progress: ctx.Resolve<IIsinProgressStore>(),
+                reports: ctx.Resolve<IWeeklyAnalyticsReportsProvider>(),
+                contexts: ctx.Resolve<IMacroContextStore>(),
+                metadata: ctx.Resolve<IFundMetadataProvider>(),
+                promptsProvider: ctx.Resolve<IStep03MacroAnalystPromptsProvider>(),
+                agent: ctx.Resolve<IMacroAnalystAgent>(),
+                singleFlight: ctx.Resolve<MacroContextSingleFlight>(),
+                signals: ctx.Resolve<IPipelineSignals>(),
+                stepEvents: ctx.Resolve<IStepEventPublisher>()))
+            .As<IStep03MacroAnalyst>()
+            .InstancePerDependency();
+
+        // Autofac supplies the Func from the registration above, so the entry point mints
+        // a fresh handler per signal without knowing a container exists.
+        builder.Register(ctx => new Step03MacroAnalystEntry(
+                LogManager.GetLogger(nameof(Step03MacroAnalystEntry)),
+                ctx.Resolve<Func<IStep03MacroAnalyst>>()))
+            .As<IStep03MacroAnalystEntry>()
+            .SingleInstance();
+    }
+
+    /// <summary>
+    /// The redesigned step 4 — only what is step 4's own, as for steps 2 and 3. It shares
+    /// step 1's progress store and buses, registered there.
+    /// </summary>
+    private static void RegisterStep04Services(ContainerBuilder builder)
+    {
+        // The JSON file the tab's config editor writes locally; another source in Azure.
+        builder.Register(ctx => new JsonBackedStep04SignalsConfigProvider(
+                LogManager.GetLogger(nameof(JsonBackedStep04SignalsConfigProvider)),
+                ctx.Resolve<IPathsService>()))
+            .As<IStep04SignalsConfigProvider>()
+            .SingleInstance();
+
+        // Deliberately not SingleInstance, same as steps 1–3: it carries one run's state in
+        // fields — record, config, agent output, progress row.
+        builder.Register(ctx => new Step04SignalScorerHandler(
+                logger: LogManager.GetLogger(nameof(Step04SignalScorerHandler)),
+                options: ctx.Resolve<NavSyncOptions>(),
+                progress: ctx.Resolve<IIsinProgressStore>(),
+                configProvider: ctx.Resolve<IStep04SignalsConfigProvider>(),
+                agent: ctx.Resolve<ISignalScorerAgent>(),
+                signals: ctx.Resolve<IPipelineSignals>(),
+                stepEvents: ctx.Resolve<IStepEventPublisher>()))
+            .As<IStep04SignalScorer>()
+            .InstancePerDependency();
+
+        // Autofac supplies the Func from the registration above, so the entry point mints
+        // a fresh handler per signal without knowing a container exists.
+        builder.Register(ctx => new Step04SignalScorerEntry(
+                LogManager.GetLogger(nameof(Step04SignalScorerEntry)),
+                ctx.Resolve<Func<IStep04SignalScorer>>()))
+            .As<IStep04SignalScorerEntry>()
+            .SingleInstance();
+    }
+
+    /// <summary>
+    /// The redesigned step 5 — only what is step 5's own, as for steps 2–4. It has no config
+    /// provider: its prompt is a constant in the LLM client. It reads step 3's context store,
+    /// registered there, and shares step 1's progress store and buses.
+    /// </summary>
+    private static void RegisterStep05Services(ContainerBuilder builder)
+    {
+        // Deliberately not SingleInstance, same as steps 1–4: it carries one run's state in
+        // fields — record, context, agent output, progress row.
+        builder.Register(ctx => new Step05MacroAlignerHandler(
+                logger: LogManager.GetLogger(nameof(Step05MacroAlignerHandler)),
+                options: ctx.Resolve<NavSyncOptions>(),
+                progress: ctx.Resolve<IIsinProgressStore>(),
+                contexts: ctx.Resolve<IMacroContextStore>(),
+                agent: ctx.Resolve<IMacroAlignerAgent>(),
+                signals: ctx.Resolve<IPipelineSignals>(),
+                stepEvents: ctx.Resolve<IStepEventPublisher>()))
+            .As<IStep05MacroAligner>()
+            .InstancePerDependency();
+
+        // Autofac supplies the Func from the registration above, so the entry point mints
+        // a fresh handler per signal without knowing a container exists.
+        builder.Register(ctx => new Step05MacroAlignerEntry(
+                LogManager.GetLogger(nameof(Step05MacroAlignerEntry)),
+                ctx.Resolve<Func<IStep05MacroAligner>>()))
+            .As<IStep05MacroAlignerEntry>()
+            .SingleInstance();
+    }
+
+    /// <summary>
+    /// The redesigned step 6 — only what is step 6's own, as for steps 2–5. It has no config
+    /// provider: its prompt is a constant in the LLM client. It reads step 3's context store,
+    /// registered there, and shares step 1's progress store and buses.
+    /// </summary>
+    private static void RegisterStep06Services(ContainerBuilder builder)
+    {
+        // Deliberately not SingleInstance, same as steps 1–5: it carries one run's state in
+        // fields — record, context, agent output, progress row.
+        builder.Register(ctx => new Step06CatalystTaggerHandler(
+                logger: LogManager.GetLogger(nameof(Step06CatalystTaggerHandler)),
+                options: ctx.Resolve<NavSyncOptions>(),
+                progress: ctx.Resolve<IIsinProgressStore>(),
+                contexts: ctx.Resolve<IMacroContextStore>(),
+                agent: ctx.Resolve<ICatalystTaggerAgent>(),
+                signals: ctx.Resolve<IPipelineSignals>(),
+                stepEvents: ctx.Resolve<IStepEventPublisher>()))
+            .As<IStep06CatalystTagger>()
+            .InstancePerDependency();
+
+        // Autofac supplies the Func from the registration above, so the entry point mints
+        // a fresh handler per signal without knowing a container exists.
+        builder.Register(ctx => new Step06CatalystTaggerEntry(
+                LogManager.GetLogger(nameof(Step06CatalystTaggerEntry)),
+                ctx.Resolve<Func<IStep06CatalystTagger>>()))
+            .As<IStep06CatalystTaggerEntry>()
+            .SingleInstance();
+    }
+
+    /// <summary>
+    /// The redesigned step 7 — only what is step 7's own, as for steps 2–6. It has no config
+    /// provider and reads no context: its one input is step 6's record on the progress row.
+    /// It shares step 1's progress store and buses.
+    /// </summary>
+    private static void RegisterStep07Services(ContainerBuilder builder)
+    {
+        // Deliberately not SingleInstance, same as steps 1–6: it carries one run's state in
+        // fields — record, agent output, progress row.
+        builder.Register(ctx => new Step07ThesisValidatorHandler(
+                logger: LogManager.GetLogger(nameof(Step07ThesisValidatorHandler)),
+                options: ctx.Resolve<NavSyncOptions>(),
+                progress: ctx.Resolve<IIsinProgressStore>(),
+                agent: ctx.Resolve<IThesisValidatorAgent>(),
+                signals: ctx.Resolve<IPipelineSignals>(),
+                stepEvents: ctx.Resolve<IStepEventPublisher>()))
+            .As<IStep07ThesisValidator>()
+            .InstancePerDependency();
+
+        // Autofac supplies the Func from the registration above, so the entry point mints
+        // a fresh handler per signal without knowing a container exists.
+        builder.Register(ctx => new Step07ThesisValidatorEntry(
+                LogManager.GetLogger(nameof(Step07ThesisValidatorEntry)),
+                ctx.Resolve<Func<IStep07ThesisValidator>>()))
+            .As<IStep07ThesisValidatorEntry>()
+            .SingleInstance();
+    }
+
+    /// <summary>
+    /// The redesigned step 8 — only what is step 8's own, as for steps 2–7. No config
+    /// provider, no context, no LLM client: its one input is step 7's record on the progress
+    /// row, and its agent is a pure mapping. It shares step 1's progress store and buses.
+    /// </summary>
+    private static void RegisterStep08Services(ContainerBuilder builder)
+    {
+        // Deliberately not SingleInstance, same as steps 1–7: it carries one run's state in
+        // fields — record, agent output, progress row.
+        builder.Register(ctx => new Step08RecommenderHandler(
+                logger: LogManager.GetLogger(nameof(Step08RecommenderHandler)),
+                options: ctx.Resolve<NavSyncOptions>(),
+                progress: ctx.Resolve<IIsinProgressStore>(),
+                agent: ctx.Resolve<IRecommenderAgent>(),
+                signals: ctx.Resolve<IPipelineSignals>(),
+                stepEvents: ctx.Resolve<IStepEventPublisher>()))
+            .As<IStep08Recommender>()
+            .InstancePerDependency();
+
+        // Autofac supplies the Func from the registration above, so the entry point mints
+        // a fresh handler per signal without knowing a container exists.
+        builder.Register(ctx => new Step08RecommenderEntry(
+                LogManager.GetLogger(nameof(Step08RecommenderEntry)),
+                ctx.Resolve<Func<IStep08Recommender>>()))
+            .As<IStep08RecommenderEntry>()
+            .SingleInstance();
+    }
+
+    private static void RegisterStep09Services(ContainerBuilder builder)
+    {
+        // The JSON file the tab's config editor writes locally; another source in Azure.
+        builder.Register(ctx => new JsonBackedStep09ConvictionConfigProvider(
+                LogManager.GetLogger(nameof(JsonBackedStep09ConvictionConfigProvider)),
+                ctx.Resolve<IPathsService>()))
+            .As<IStep09ConvictionConfigProvider>()
+            .SingleInstance();
+
+        // Stateless and read-only — every trigger asks the same instance.
+        builder.Register(ctx => new Step09Barrier(
+                LogManager.GetLogger(nameof(Step09Barrier)),
+                ctx.Resolve<NavSyncOptions>(),
+                ctx.Resolve<ILatestNavProvider>(),
+                ctx.Resolve<IIsinProgressRepository>()))
+            .As<IStep09Barrier>()
+            .SingleInstance();
+
+        // Deliberately not SingleInstance, same as steps 1–8: it carries one pass's state in
+        // fields — run id, week, records, config, agent output.
+        builder.Register(ctx => new Step09UniverseEnricherHandler(
+                logger: LogManager.GetLogger(nameof(Step09UniverseEnricherHandler)),
+                options: ctx.Resolve<NavSyncOptions>(),
+                barrier: ctx.Resolve<IStep09Barrier>(),
+                progress: ctx.Resolve<IIsinProgressStore>(),
+                configProvider: ctx.Resolve<IStep09ConvictionConfigProvider>(),
+                agent: ctx.Resolve<IUniverseEnricherAgent>(),
+                runIds: ctx.Resolve<IPipelineRunIdFactory>(),
+                clock: ctx.Resolve<TimeProvider>(),
+                stepEvents: ctx.Resolve<IStepEventPublisher>(),
+                signals: ctx.Resolve<IPipelineSignals>()))
+            .As<IStep09UniverseEnricher>()
+            .InstancePerDependency();
+
+        // Autofac supplies the Func from the registration above, so the entry point mints
+        // a fresh handler per pass without knowing a container exists.
+        builder.Register(ctx => new Step09UniverseEnricherEntry(
+                LogManager.GetLogger(nameof(Step09UniverseEnricherEntry)),
+                ctx.Resolve<IStep09Barrier>(),
+                ctx.Resolve<Func<IStep09UniverseEnricher>>()))
+            .As<IStep09UniverseEnricherEntry>()
+            .SingleInstance();
+    }
+
+    /// <summary>
+    /// The redesigned step 10. Grows one registration per row of its page's implementation
+    /// order; Run All keeps <c>PortfolioConstructorAgent</c>'s own registration above.
+    /// </summary>
+    private static void RegisterStep10Services(ContainerBuilder builder)
+    {
+        // The JSON file the tab's config editor writes locally; another source in Azure.
+        builder.Register(ctx => new JsonBackedStep10PortfolioConfigProvider(
+                LogManager.GetLogger(nameof(JsonBackedStep10PortfolioConfigProvider)),
+                ctx.Resolve<IPathsService>()))
+            .As<IStep10PortfolioConfigProvider>()
+            .SingleInstance();
+
+        // Stateless and read-only — the same holdings and structure seams step 1 reads.
+        builder.Register(ctx => new Step10PortfolioReader(
+                LogManager.GetLogger(nameof(Step10PortfolioReader)),
+                ctx.Resolve<IHoldingsProvider>(),
+                ctx.Resolve<IPortfolioStructureProvider>()))
+            .As<IStep10PortfolioReader>()
+            .SingleInstance();
+
+        // Deliberately not SingleInstance, same as steps 1–9: it carries one run's state in
+        // fields — run id, week, records, config, portfolio, agent output.
+        builder.Register(ctx => new Step10PortfolioConstructorHandler(
+                logger: LogManager.GetLogger(nameof(Step10PortfolioConstructorHandler)),
+                barrier: ctx.Resolve<IStep09Barrier>(),
+                progress: ctx.Resolve<IIsinProgressStore>(),
+                configProvider: ctx.Resolve<IStep10PortfolioConfigProvider>(),
+                portfolioReader: ctx.Resolve<IStep10PortfolioReader>(),
+                agent: ctx.Resolve<IPortfolioConstructorAgent>(),
+                runIds: ctx.Resolve<IPipelineRunIdFactory>(),
+                clock: ctx.Resolve<TimeProvider>(),
+                stepEvents: ctx.Resolve<IStepEventPublisher>(),
+                signals: ctx.Resolve<IPipelineSignals>()))
+            .As<IStep10PortfolioConstructor>()
+            .InstancePerDependency();
+
+        // Autofac supplies the Func from the registration above, so the entry point mints
+        // a fresh handler per run without knowing a container exists.
+        builder.Register(ctx => new Step10PortfolioConstructorEntry(
+                LogManager.GetLogger(nameof(Step10PortfolioConstructorEntry)),
+                ctx.Resolve<Func<IStep10PortfolioConstructor>>()))
+            .As<IStep10PortfolioConstructorEntry>()
+            .SingleInstance();
+    }
+
+    /// <summary>
+    /// The redesigned step 1 — its fetch seams, its progress store, its outbound buses, the
+    /// handler and the front door that drives it. Every host difference lands in this method:
+    /// an Azure deployment swaps these registrations and no step code changes.
+    /// </summary>
+    private static void RegisterStep01Services(ContainerBuilder builder)
+    {
+        // The three YieldRaccoon reads — its SQLite file locally, a REST client in Azure.
+        builder.Register(ctx => new YieldRaccoonSqliteMetadataProvider(
+                LogManager.GetLogger(nameof(YieldRaccoonSqliteMetadataProvider)),
+                ctx.Resolve<YieldRaccoonDbOptions>()))
+            .As<IFundMetadataProvider>()
+            .SingleInstance();
+
+        builder.Register(ctx => new YieldRaccoonSqliteSummaryProvider(
+                LogManager.GetLogger(nameof(YieldRaccoonSqliteSummaryProvider)),
+                ctx.Resolve<YieldRaccoonDbOptions>()))
+            .As<IFundSummaryProvider>()
+            .SingleInstance();
+
+        builder.Register(ctx => new YieldRaccoonSqliteSnapshotProvider(
+                LogManager.GetLogger(nameof(YieldRaccoonSqliteSnapshotProvider)),
+                ctx.Resolve<YieldRaccoonDbOptions>()))
+            .As<IFundSnapshotProvider>()
+            .SingleInstance();
+
+        // The two reads of our own data: positions from the bank store, pinned funds from the
+        // hand-written markdown file. The parser is a pure function over a TextReader with no
+        // seam of its own, so it is constructed here rather than resolved.
+        builder.Register(ctx => new RepositoryBackedHoldingsProvider(
+                LogManager.GetLogger(nameof(RepositoryBackedHoldingsProvider)),
+                ctx.Resolve<IPositionsRepository>()))
+            .As<IHoldingsProvider>()
+            .SingleInstance();
+
+        builder.Register(ctx => new MarkdownBackedPortfolioStructureProvider(
+                LogManager.GetLogger(nameof(MarkdownBackedPortfolioStructureProvider)),
+                ctx.Resolve<IPathsService>(),
+                new PortfolioStructureMdParser()))
+            .As<IPortfolioStructureProvider>()
+            .SingleInstance();
+
+        builder.RegisterType<PipelineRunIdFactory>()
+            .As<IPipelineRunIdFactory>()
+            .SingleInstance();
+
+        builder.Register(ctx => new RepositoryBackedIsinProgressStore(
+                LogManager.GetLogger(nameof(RepositoryBackedIsinProgressStore)),
+                ctx.Resolve<IIsinProgressRepository>()))
+            .As<IIsinProgressStore>()
+            .SingleInstance();
+
+        // One bus instance per stream, same reason as LocalRxNavSignalBus: a publisher and a
+        // subscriber on separate instances would not share a stream.
+        builder.Register(_ => new LocalRxPipelineSignalBus(
+                LogManager.GetLogger(nameof(LocalRxPipelineSignalBus))))
+            .As<IPipelineSignals>()
+            .As<IPipelineSignalStreams>()
+            .SingleInstance();
+
+        builder.Register(_ => new LocalRxStepEventBus(
+                LogManager.GetLogger(nameof(LocalRxStepEventBus))))
+            .As<IStepEventPublisher>()
+            .As<IStepEventSource>()
+            .SingleInstance();
+
+        // Deliberately not SingleInstance. The handler carries one run's state in fields —
+        // run id, holdings, agent output, progress row — so two funds sharing an instance
+        // would overwrite each other's run.
+        builder.Register(ctx => new Step01DataLoaderHandler(
+                options: ctx.Resolve<NavSyncOptions>(),
+                metadata: ctx.Resolve<IFundMetadataProvider>(),
+                summary: ctx.Resolve<IFundSummaryProvider>(),
+                snapshots: ctx.Resolve<IFundSnapshotProvider>(),
+                holdingsProvider: ctx.Resolve<IHoldingsProvider>(),
+                structureProvider: ctx.Resolve<IPortfolioStructureProvider>(),
+                runIdFactory: ctx.Resolve<IPipelineRunIdFactory>(),
+                progress: ctx.Resolve<IIsinProgressStore>(),
+                signals: ctx.Resolve<IPipelineSignals>(),
+                stepEvents: ctx.Resolve<IStepEventPublisher>(),
+                agent: ctx.Resolve<IDataLoaderAgent>(),
+                latestNav: ctx.Resolve<ILatestNavProvider>(),
+                logger: LogManager.GetLogger(nameof(Step01DataLoaderHandler))))
+            .As<IStep01DataLoader>()
+            .InstancePerDependency();
+
+        // Autofac supplies the Func from the registration above, so the front door mints a
+        // fresh handler per signal without knowing a container exists.
+        builder.Register(ctx => new PipelineFrontDoor(
+                ctx.Resolve<Func<IStep01DataLoader>>(),
+                LogManager.GetLogger(nameof(PipelineFrontDoor))))
+            .As<IPipelineFrontDoor>()
+            .SingleInstance();
+    }
+
+    /// <summary>
+    /// Local host only — the stand-in for the Functions app's trigger bindings. A Functions
+    /// host never resolves it; nothing else depends on it.
+    /// </summary>
+    private static void RegisterLocalPipelineHost(ContainerBuilder builder)
+    {
+        // The scheduler is passed explicitly, never resolved: the desktop app registers
+        // IScheduler as its dispatcher scheduler, and signal handling must not run on the UI
+        // thread.
+        builder.Register(ctx => new LocalPipelineHost(
+                LogManager.GetLogger(nameof(LocalPipelineHost)),
+                DefaultScheduler.Instance,
+                ctx.Resolve<TimeProvider>(),
+                ctx.Resolve<INavSignalSource>(),
+                ctx.Resolve<IPipelineSignalStreams>(),
+                ctx.Resolve<IPipelineFrontDoor>(),
+                ctx.Resolve<IStep02MetricsCalculatorEntry>(),
+                ctx.Resolve<IStep03MacroAnalystEntry>(),
+                ctx.Resolve<IStep04SignalScorerEntry>(),
+                ctx.Resolve<IStep05MacroAlignerEntry>(),
+                ctx.Resolve<IStep06CatalystTaggerEntry>(),
+                ctx.Resolve<IStep07ThesisValidatorEntry>(),
+                ctx.Resolve<IStep08RecommenderEntry>(),
+                ctx.Resolve<IStep09UniverseEnricherEntry>(),
+                ctx.Resolve<IStep10PortfolioConstructorEntry>()))
+            .AsSelf()
+            .SingleInstance();
+    }
+
+    /// <summary>
+    /// The host side of NAV Sync, two unrelated settings from their own files:
+    /// <see cref="NavSyncOptions"/> (the company filter, <c>navsync.json</c>) and
+    /// <see cref="YieldRaccoonSettings"/> (where YR data is read from, one section per source,
+    /// <c>yieldraccoon.json</c>). The seams themselves (YR provider, IsinProgress repository,
+    /// signal bus, detector) live in <see cref="NavSyncModule"/>, keyed by the backends this
+    /// module was built with. See Docs/backend-nav-sync-plan.md.
     /// </summary>
     private static void RegisterNavSyncServices(ContainerBuilder builder)
     {
-        builder.Register(ctx =>
+        builder.Register(ctx => new NavSyncOptions
             {
-                var navSync = ctx.Resolve<IAppSettingsStore>().Load().NavSync;
-                return new NavSyncOptions
-                {
-                    CompanyFilter = navSync.CompanyFilter,
-                    YieldRaccoonDbPath = navSync.YieldRaccoonDbPath,
-                };
+                CompanyFilter = ctx.Resolve<INavSyncSettingsStore>().Load().CompanyFilter,
             })
             .As<NavSyncOptions>()
             .SingleInstance();
 
-        builder.Register(ctx => new YieldRaccoonSqliteNavProvider(
-                LogManager.GetLogger(nameof(YieldRaccoonSqliteNavProvider)),
-                ctx.Resolve<NavSyncOptions>()))
-            .As<ILatestNavProvider>()
+        builder.Register(ctx => ctx.Resolve<IYieldRaccoonSettingsStore>().Load())
+            .As<YieldRaccoonSettings>()
             .SingleInstance();
 
-        // One bus instance, two seams (publisher + source) — so the detector's
-        // publish reaches the WPF subscription. SingleInstance is essential.
-        builder.Register(_ => new LocalRxNavSignalBus(LogManager.GetLogger(nameof(LocalRxNavSignalBus))))
-            .As<INavSignalPublisher>()
-            .As<INavSignalSource>()
+        // The desktop user signs in to the YieldRaccoon backend through the browser. The same
+        // instance is the UI's sign-in and the token source of the backend's HTTP client.
+        builder.Register(ctx => new YieldRaccoonInteractiveSignIn(
+                LogManager.GetLogger(nameof(YieldRaccoonInteractiveSignIn)),
+                ctx.Resolve<YieldRaccoonSettings>().Backend,
+                SettingsDirectory(ctx),
+                options => new InteractiveBrowserCredential(options)))
+            .AsSelf()
+            .As<IYieldRaccoonSignIn>()
             .SingleInstance();
-
-        builder.Register(ctx => new NavChangeDetector(
-                options: ctx.Resolve<NavSyncOptions>(),
-                provider: ctx.Resolve<ILatestNavProvider>(),
-                isinProgress: ctx.Resolve<IIsinProgressRepository>(),
-                publisher: ctx.Resolve<INavSignalPublisher>(),
-                logger: LogManager.GetLogger(nameof(NavChangeDetector))))
-            .As<INavChangeDetector>()
+        builder.Register(ctx => new YieldRaccoonBackendCredential(ctx.Resolve<YieldRaccoonInteractiveSignIn>()))
+            .AsSelf()
             .SingleInstance();
     }
 
-    private static string ResolveDefaultModelId(IComponentContext ctx)
+    /// <summary>The folder holding <c>settings.json</c>; the split-out settings files live beside it.</summary>
+    private static string SettingsDirectory(IComponentContext ctx) =>
+        Path.GetDirectoryName(ctx.Resolve<IAppSettingsStore>().SettingsFilePath)!;
+
+    /// <summary>
+    /// The Foundry deployment of the model picked in settings — e.g. <c>gpt-5.4-1</c> — or
+    /// <see cref="FoundryModelIds.Gpt5_4_1"/> when none is picked or it names no deployment.
+    /// </summary>
+    private static FoundryDeploymentName ResolveDefaultDeploymentName(IComponentContext ctx)
     {
         var models = ctx.Resolve<IAppSettingsStore>().Load().Models;
         var selected = models.Deployments.FirstOrDefault(d => d.ModelId == models.SelectedModelId);
-        var name = selected?.DeploymentName.Value;
-        return string.IsNullOrWhiteSpace(name) ? FoundryModelIds.Gpt5_4_1 : name;
+        return string.IsNullOrWhiteSpace(selected?.DeploymentName.Value)
+            ? new FoundryDeploymentName(FoundryModelIds.Gpt5_4_1)
+            : selected.DeploymentName;
     }
 
     private const string DefaultSqliteFileName = "fikafinans.db";

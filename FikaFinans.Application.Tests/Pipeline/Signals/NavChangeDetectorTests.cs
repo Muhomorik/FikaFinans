@@ -3,6 +3,8 @@ using AutoFixture.AutoMoq;
 using FikaFinans.Application.Pipeline.Signals;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
+using FikaFinans.Domain.Funds;
+using FikaFinans.Domain.Identifiers;
 using Moq;
 
 namespace FikaFinans.Application.Tests.Pipeline.Signals;
@@ -69,6 +71,16 @@ public sealed class NavChangeDetectorTests
             Assert.That(signals[0].Isin.Value, Is.EqualTo("LU0001"));
             Assert.That(signals[0].NavDate, Is.EqualTo(June5));
         });
+    }
+
+    [Test]
+    public async Task DetectAsync_Signal_CarriesTheFundsCompany()
+    {
+        SetupProvider(new FundNavInfo("LU0001", June5, "TestCo"));
+
+        var signals = await CreateSut().DetectAsync();
+
+        Assert.That(signals[0].Company, Is.EqualTo(new Company("TestCo")));
     }
 
     [Test]
@@ -237,5 +249,81 @@ public sealed class NavChangeDetectorTests
 
         Assert.That(rows.Select(r => r.Isin.Value), Is.EqualTo(new[] { "LU0003" }),
             "company filter applies to the display grid too");
+    }
+
+    // ── DescribeAsync(Isin): one fund, re-read when its run ends ──────────────
+
+    [Test]
+    public async Task DescribeAsync_OneFundCommitted_ReturnsThatRowUpToDate()
+    {
+        SetupProvider(
+            new FundNavInfo("LU0001", June5, "TestCo", "Acme Global Equity"),
+            new FundNavInfo("LU0002", June5, "TestCo"));
+        _isinProgress
+            .Setup(x => x.GetAsync(Partition, "LU0001", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Row("LU0001", June5));
+
+        var row = await CreateSut().DescribeAsync(new Isin("LU0001"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(row, Is.Not.Null);
+            Assert.That(row!.Isin.Value, Is.EqualTo("LU0001"));
+            Assert.That(row.Name, Is.EqualTo("Acme Global Equity"));
+            Assert.That(row.LastProcessedNavDate, Is.EqualTo(June5));
+            Assert.That(row.Kind, Is.EqualTo(NavSyncStatusKind.UpToDate));
+        });
+    }
+
+    [Test]
+    public async Task DescribeAsync_ProcessingRowWithOutput_CarriesStepStates()
+    {
+        SetupProvider(new FundNavInfo("LU0001", June5, "TestCo"));
+        SetupProgress(new IsinProgressEntity
+        {
+            PartitionKey = Partition, RowKey = "LU0001", Isin = "LU0001",
+            State = IsinProgressState.Processing, LatestProcessedNavDate = June1,
+            Step01Json = "{}", Step02Json = "{}",
+        });
+
+        var rows = await CreateSut().DescribeAsync();
+
+        Assert.That(rows[0].Steps!.Take(3), Is.EqualTo(new[]
+        {
+            NavSyncStepState.Done, NavSyncStepState.Done, NavSyncStepState.Running,
+        }));
+    }
+
+    [Test]
+    public async Task DescribeAsync_NoProgressRow_HasNoStepStates()
+    {
+        SetupProvider(new FundNavInfo("LU0001", June5, "TestCo"));
+
+        var rows = await CreateSut().DescribeAsync();
+
+        Assert.That(rows[0].Steps, Is.Null);
+    }
+
+    [Test]
+    public async Task DescribeAsync_OneFundWithoutProgressRow_ClassifiesNew()
+    {
+        SetupProvider(new FundNavInfo("LU0001", June5, "TestCo"));
+        _isinProgress
+            .Setup(x => x.GetAsync(Partition, "LU0001", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IsinProgressEntity?)null);
+
+        var row = await CreateSut().DescribeAsync(new Isin("LU0001"));
+
+        Assert.That(row?.Kind, Is.EqualTo(NavSyncStatusKind.New));
+    }
+
+    [Test]
+    public async Task DescribeAsync_OneFundFromOtherCompany_ReturnsNull()
+    {
+        SetupProvider(new FundNavInfo("LU0001", June5, "OtherCo"));
+
+        var row = await CreateSut().DescribeAsync(new Isin("LU0001"));
+
+        Assert.That(row, Is.Null, "a fund the company filter drops is not a candidate");
     }
 }

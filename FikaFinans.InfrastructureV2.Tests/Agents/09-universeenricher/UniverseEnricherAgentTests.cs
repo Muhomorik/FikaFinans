@@ -484,6 +484,40 @@ public sealed class UniverseEnricherAgentTests
         });
     }
 
+    [TestCaseSource(nameof(UnreachableLlmFailures))]
+    public void RunInMemoryAsync_LlmNotReached_Throws(Exception failure)
+    {
+        // Arrange — the model was never asked; saving empty differentiators would hide that.
+        _llmMock
+            .Setup(x => x.WriteDifferentiatorsAsync(
+                It.IsAny<DifferentiatorRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(failure);
+
+        var primary = MakeFund("LU0900",
+            recommendation: Recommendation.MomentumEntry,
+            signal:         SignalLabel.Strength,
+            thesis:         ThesisValidity.Partial,
+            macro:          MacroAlignment.Partial,
+            metrics:        StrongBuyMetrics());
+        var peer = MakeFund("LU0901",
+            recommendation: Recommendation.Skip,
+            signal:         SignalLabel.Neutral,
+            thesis:         ThesisValidity.NotApplicable,
+            macro:          MacroAlignment.None,
+            metrics:        NeutralMetrics());
+
+        // Act & Assert
+        Assert.That(
+            async () => await _sut.RunInMemoryAsync(MakeOutput(primary, peer)),
+            Throws.TypeOf(failure.GetType()));
+    }
+
+    private static IEnumerable<Exception> UnreachableLlmFailures()
+    {
+        yield return new Azure.Identity.CredentialUnavailableException("Azure CLI authentication timed out.");
+        yield return new TimeoutException("Differentiator LLM call timed out");
+    }
+
     [Test]
     public async Task RunInMemoryAsync_SellCandidate_NoAlternatives()
     {
@@ -591,7 +625,7 @@ public sealed class UniverseEnricherAgentTests
             },
         };
         var llm = new Mock<IDifferentiatorLlmClient>().Object;
-        var sut = new UniverseEnricherAgent(new TestPathsService(), llm, badConfig);
+        var sut = new UniverseEnricherAgent(NLog.LogManager.CreateNullLogger(), new TestPathsService(), llm, badConfig);
 
         // Act + Assert — fail fast at first call.
         Assert.That(async () => await sut.RunInMemoryAsync(MakeOutput()),

@@ -15,8 +15,8 @@ namespace FikaFinans.Infrastructure.Tests.Foundry;
 /// </summary>
 [TestFixture]
 [Explicit("Burns Foundry tokens / hits live OpenAI Files API.")]
-[Category("Integration")]
-[Category("Foundry")]
+[Category(TestCategories.Integration)]
+[Category(TestCategories.Foundry)]
 public sealed class FoundryFileStoreIntegrationTests : FoundryIntegrationTestBase
 {
     private string _tempDataFolder = null!;

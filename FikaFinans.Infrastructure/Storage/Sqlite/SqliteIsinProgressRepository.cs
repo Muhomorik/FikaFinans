@@ -1,5 +1,7 @@
+using FikaFinans.Application.Pipeline;
 using FikaFinans.Application.Storage.Bank;
 using FikaFinans.Application.Storage.Bank.Entities;
+using FikaFinans.Domain.Funds;
 using FikaFinans.Domain.Pipeline;
 using FikaFinans.Infrastructure.Bank.Persistence;
 using FikaFinans.Infrastructure.Storage.Sqlite.Entities;
@@ -38,6 +40,45 @@ public sealed class SqliteIsinProgressRepository : IIsinProgressRepository
             .Where(p => p.PartitionKey == partitionKey)
             .ToListAsync(ct);
         return rows.Select(ToEntity).ToList();
+    }
+
+    public async Task<IReadOnlyList<IsinProgressStatus>> QueryPartitionStatusAsync(
+        string partitionKey, StepId step, CancellationToken ct = default)
+    {
+        // Checked before the query: an unknown name would only fail inside EF's translation.
+        if (step.Value is < 1 or > 10)
+            throw new ArgumentOutOfRangeException(
+                nameof(step), step, "Only steps 1-10 have an output column on the row.");
+
+        var outputColumn = $"Step{step.Value:00}Json";
+
+        await using var db = await _factory.CreateDbContextAsync(ct);
+
+        // Projected in the query, so SQLite reads the one output column and none of the
+        // others. The state is parsed after, as ToEntity does — it is a string column.
+        var rows = await db.IsinProgresses.AsNoTracking()
+            .Where(p => p.PartitionKey == partitionKey)
+            .Select(p => new
+            {
+                p.Isin, p.State, p.RunId, p.NavDate, p.CurrentStep, p.LatestProcessedNavDate,
+                p.ProcessingStartedAt, p.LastError, p.AttemptCount,
+                OutputJson = EF.Property<string?>(p, outputColumn),
+            })
+            .ToListAsync(ct);
+
+        return rows.Select(r => new IsinProgressStatus
+        {
+            Isin = r.Isin,
+            State = ParseState(r.State),
+            RunId = r.RunId is null ? null : new PipelineRunId(r.RunId),
+            NavDate = r.NavDate,
+            CurrentStep = r.CurrentStep,
+            LatestProcessedNavDate = r.LatestProcessedNavDate,
+            ProcessingStartedAt = r.ProcessingStartedAt,
+            LastError = r.LastError,
+            AttemptCount = r.AttemptCount,
+            OutputJson = r.OutputJson,
+        }).ToList();
     }
 
     public async Task UpsertAsync(IsinProgressEntity entity, CancellationToken ct = default)
@@ -83,6 +124,7 @@ public sealed class SqliteIsinProgressRepository : IIsinProgressRepository
     private static void CopyInto(IsinProgressRow row, IsinProgressEntity e)
     {
         row.Isin = e.Isin;
+        row.Company = e.Company.Value ?? string.Empty;
         row.State = e.State.ToString();
         row.RunId = e.RunId?.Value;
         row.NavDate = e.NavDate;
@@ -100,6 +142,7 @@ public sealed class SqliteIsinProgressRepository : IIsinProgressRepository
         row.Step07Json = e.Step07Json;
         row.Step08Json = e.Step08Json;
         row.Step09Json = e.Step09Json;
+        row.Step10Json = e.Step10Json;
     }
 
     private static IsinProgressEntity ToEntity(IsinProgressRow r) => new()
@@ -107,6 +150,7 @@ public sealed class SqliteIsinProgressRepository : IIsinProgressRepository
         PartitionKey = r.PartitionKey,
         RowKey = r.RowKey,
         Isin = r.Isin,
+        Company = new Company(r.Company),
         State = ParseState(r.State),
         RunId = r.RunId is null ? null : new PipelineRunId(r.RunId),
         NavDate = r.NavDate,
@@ -124,6 +168,7 @@ public sealed class SqliteIsinProgressRepository : IIsinProgressRepository
         Step07Json = r.Step07Json,
         Step08Json = r.Step08Json,
         Step09Json = r.Step09Json,
+        Step10Json = r.Step10Json,
     };
 
     private static IsinProgressRow ToRow(IsinProgressEntity e)

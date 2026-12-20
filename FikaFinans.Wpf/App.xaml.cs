@@ -19,6 +19,15 @@ namespace FikaFinans.Wpf;
 /// </summary>
 public partial class App : System.Windows.Application
 {
+    /// <summary>Pipeline tables live in the local bank SQLite file.</summary>
+    private const PipelineStore Storage = PipelineStore.Sqlite;
+
+    /// <summary>YieldRaccoon NAV data comes from its local SQLite DB.</summary>
+    private const YieldRaccoonSource YieldRaccoon = YieldRaccoonSource.Sqlite;
+
+    /// <summary>Pipeline signals travel over in-process Rx streams.</summary>
+    private const MessageBus Bus = MessageBus.Rx;
+
     private IContainer? _container;
     private ILifetimeScope? _appScope;
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
@@ -44,7 +53,7 @@ public partial class App : System.Windows.Application
         builder.RegisterInstance(configuration).As<IConfiguration>();
         builder.RegisterModule<NLogModule>();
         builder.RegisterModule<ApplicationModule>();
-        builder.RegisterModule<InfrastructureModule>();
+        builder.RegisterModule(new InfrastructureModule(Storage, YieldRaccoon, Bus));
         builder.RegisterModule(new PresentationModule(configuration));
 
         _container = builder.Build();
