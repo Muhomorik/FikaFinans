@@ -4,8 +4,9 @@ Guide for deploying FikaFinans resources to Azure.
 
 > **Status: partly deployed.** The Storage Account and its `pipeline-start` queue exist
 > (2026-12-07); the `IsinProgress` and `NavSyncSnapshot` tables, and the Function App, too
-> (2026-12-12); the Static Web App (2026-12-20). No code is deployed yet. Sections marked
-> **TODO** get filled in as each resource is actually created.
+> (2026-12-12); the Static Web App (2026-12-20). The first deploy of the Function App and the
+> frontend ran from GitHub Actions on 2026-12-20. Sections marked **TODO** get filled in as each
+> resource is actually created.
 
 ## Instructions for AI Agents
 
@@ -383,9 +384,9 @@ the same page. CORS on the Function App: ✅ 2026-12-20, see [CORS](#cors).
 
 ## CI/CD (GitHub Actions)
 
-> **Status: set up 2026-12-20, not run yet.** Workflows, deploy identity with OIDC, GitHub
-> secrets and variables, and the Function App's CORS are done. **TODO:** first PR, then branch
-> protection on `main`, then the first merge.
+> **Status: live since 2026-12-20.** Workflows, deploy identity with OIDC, GitHub secrets and
+> variables, the Function App's CORS and the [`main` ruleset](#protect-main-ruleset) are done. The
+> first PR passed both checks on Linux, and its merge deployed the Function App and the frontend.
 
 Nothing is deployed by hand. Every change goes through a pull request to `main`: the PR runs the
 checks, and the merge runs the deploys.
@@ -456,6 +457,34 @@ stays off: no cookies are sent. Check with
 | Settings → Actions → General | Workflow permissions: **Read repository contents and packages**; workflows ask for more (`id-token: write`) only where needed |
 | Settings → Actions → General | Fork pull requests: approval required for first-time contributors |
 | Settings → Actions → OIDC | **Use immutable subject claim** on, see above |
+
+### Protect `main` (ruleset)
+
+`main` only changes through a pull request, and only the repo owner can merge. GitHub doesn't let
+you approve your own PR, so a solo owner can't meet "1 approval" the normal way. Instead the rule
+requires an approval that nobody else can give, and the owner skips it with the admin bypass.
+
+**Settings → Rules → Rulesets → New branch ruleset**:
+
+| Setting | Value |
+| --- | --- |
+| Name | `protect-main` |
+| Enforcement status | **Active** |
+| Bypass list | **Repository admin**, mode **Allow for pull requests only** (no direct pushes, even for the owner) |
+| Target branches | **Include default branch** |
+| Restrict updates | on: only the bypass list can update `main` |
+| Restrict deletions | on |
+| Block force pushes | on |
+| Require a pull request before merging | on: **1** required approval, dismiss stale approvals on new commits, require approval of the most recent push, require conversation resolution |
+| Require status checks to pass | on: **Backend - Build & Test** and **Frontend - Lint & Test** (source GitHub Actions); "up to date before merging" off |
+
+A check only shows up in the picker after it has run once, so open the first PR before adding the
+status checks.
+
+**Merging:** when the checks are green, the PR still says the approval is missing. Tick
+**Merge without waiting for requirements to be met (bypass rules)** and merge. Nobody else has
+the bypass, so nobody else can merge, push, rebase or force-push to `main`. That includes
+Dependabot PRs: you merge those the same way.
 
 ### Pinned actions and Dependabot
 

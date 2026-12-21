@@ -4,7 +4,7 @@
 >
 > **Status: partly deployed (2026-12-20).** The storage account, the Function App and the Static
 > Web App exist, and the Function App's app settings and the GitHub Actions secrets and variables
-> below are set. No code is deployed yet.
+> below are set. The first deploy from GitHub Actions ran on 2026-12-20.
 
 ## Instructions for AI Agents
 
