@@ -27,7 +27,19 @@
       "Bash(git commit:*)",
       "Bash(git log:*)",
       "Bash(git show:*)",
-      "Bash(git reflog:*)"
+      "Bash(git reflog:*)",
+
+      "Bash(git branch:*)",
+      "Bash(git checkout -b:*)",
+      "Bash(git checkout -B:*)",
+      "Bash(git checkout --orphan:*)",
+      "Bash(git switch -c:*)",
+      "Bash(git switch -C:*)",
+      "Bash(git switch --create:*)",
+      "Bash(git switch --force-create:*)",
+      "Bash(git switch --orphan:*)",
+      "Bash(git worktree add:*)",
+      "EnterWorktree"
     ],
     "ask": []
   },
